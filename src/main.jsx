@@ -614,7 +614,7 @@ function StudentsPage({ students, lessons, homework, payments, studentMap, selec
           <button type="button" className="student-grade-entry" key={student.id} onClick={() => setSelectedStudent(student.id)}>
             <span className="user-cell"><span className="avatar">{initials(student.name)}</span><b>{student.name}</b></span>
             <span className="student-grade-prices">
-              <span>{student.secondSubject && <small>{student.subject}</small>}{formatMoney(student.price)}</span>
+              <span><small>{student.subject}</small>{formatMoney(student.price)}</span>
               {student.secondSubject && <span><small>{student.secondSubject}</small>{formatMoney(student.priceSecond)}</span>}
             </span>
           </button>
