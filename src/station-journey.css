@@ -61,5 +61,6 @@
 .garden-artwork[data-light=evening]{filter:brightness(.70) saturate(.84)}
 .garden-artwork[data-light=night]{filter:brightness(.47) saturate(.72)}
 .station-sign-light{position:absolute;transform:translate(-50%,-50%);max-width:4%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:1px 3px;border-radius:2px;background:#ffe5a7;color:#604020;font-size:clamp(4px,.75vw,10px);box-shadow:0 0 10px 3px #f7bc626d}
-.station-night-lights i{position:absolute;width:4px;height:7px;border-radius:3px;background:#fff0a7;box-shadow:0 0 6px 3px #ffc565,0 4px 13px 8px #f6a84282}
+.garden-light-pools{mix-blend-mode:screen}
+.garden-light-pools[data-light=evening]{opacity:.78}
 @media(prefers-reduced-motion:reduce){.village-evening-details i,.village-reflection{animation:none;opacity:.65}}

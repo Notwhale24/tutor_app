@@ -39,6 +39,29 @@ const paintedBulbs = [[248,205],[288,219],[322,235],[358,249],[392,263],[429,268
   [758,239],[806,249],[846,263],[898,276],[951,285],[1007,291],[1068,295],
   [1125,292],[1184,285],[1232,278],[1288,269],[1335,257],[1375,238],[1422,219]];
 
+// Glass centers and the patches of grass below the two lanterns.
+const gardenLanterns = [[100, 352, 83, 552], [1717, 397, 1688, 602]];
+const paintedLanterns = [[88, 350, 60, 545], [1678, 360, 1705, 568]];
+const platformLanterns = [[880, 457], [986, 457], [1118, 448]];
+
+function GardenLightPools({ glowId, period, lanterns, bulbs, stationNight }) {
+  const spill = `url(#${glowId}-spill)`;
+  return <g data-garden-light-pools="" className="garden-light-pools" data-light={period} aria-hidden="true">
+    {bulbs.map(([x, y]) => <ellipse key={x} cx={x} cy={y + 14} rx="42" ry="34" fill={spill} opacity=".27"/>)}
+    {lanterns.map(([x, y, grassX, grassY]) => <g key={x} data-lantern-pool="">
+      <ellipse cx={grassX} cy={grassY} rx="155" ry="62" fill={spill} opacity=".7"/>
+      <ellipse cx={x - 6} cy={y + 56} rx="99" ry="125" fill={spill} opacity=".52"/>
+      <ellipse cx={x} cy={y} rx="50" ry="51" fill={`url(#${glowId})`}/>
+      <ellipse cx={x} cy={y} rx="12" ry="20" fill={spill}/>
+    </g>)}
+    {stationNight && platformLanterns.map(([x, y]) => <g key={x} data-platform-pool="">
+      <ellipse cx={x} cy={y + 9} rx="72" ry="26" fill={spill} opacity=".72"/>
+      <ellipse cx={x} cy={y - 10} rx="42" ry="46" fill={spill} opacity=".54"/>
+      <ellipse cx={x} cy={y} rx="2.5" ry="4" fill="#fff0a7"/>
+    </g>)}
+  </g>;
+}
+
 function Garland({ garden }) {
   if (!decorationVisible(garden, 'lights')) return null;
   return <g data-decoration="lights">
@@ -66,13 +89,22 @@ export default function IntegratedGarden({ garden, stageName }) {
   const stationNight = garden.station?.read && period === 'night';
   const completeStation = complete && garden.station?.read && stationHas(garden.station, 'railway');
   const paintedGarden = completeStation || (complete && !garden.station?.read);
+  const bulbs = visible('lights') ? (paintedGarden ? paintedBulbs : garlandBulbs) : [];
+  const lanterns = visible('lanterns');
   const meadow = visible('river') ? 'meadow-river-quiet' : 'meadow-quiet';
   const landscape = visible('pond') ? `${meadow}-pond` : meadow;
   const names = DECORATIONS.filter(d => visible(d.id)).map(d => d.name);
   const item = (id, x, y, width, height, fit = 'xMidYMax meet') => visible(id) && <g data-decoration={id}><Artwork name={id} x={x} y={y} width={width} height={height} preserveAspectRatio={fit}/></g>;
   return <div className="garden-landscape garden-painted" data-station-night={stationNight || undefined}>
     <svg viewBox="0 0 1760 896" role="img" aria-label={`${stageName}. ${names.length ? names.join(', ') : 'Украшений пока нет'}`}>
-      <defs><radialGradient id={glowId}><stop stopColor="#ffd44b" stopOpacity=".5"/><stop offset="1" stopColor="#ffcb3c" stopOpacity="0"/></radialGradient></defs>
+      <defs>
+        <radialGradient id={glowId}><stop stopColor="#ffd44b" stopOpacity=".5"/><stop offset="1" stopColor="#ffcb3c" stopOpacity="0"/></radialGradient>
+        <radialGradient id={`${glowId}-spill`}>
+          <stop stopColor="#ffd98b" stopOpacity=".62"/>
+          <stop offset=".46" stopColor="#ffc463" stopOpacity=".32"/>
+          <stop offset="1" stopColor="#ffa443" stopOpacity="0"/>
+        </radialGradient>
+      </defs>
       <g className="garden-artwork" data-light={period}>
       {completeStation ? <RailwayScenery garden={garden} complete/> :
         complete && !garden.station?.read ? <Artwork name="complete" preserveAspectRatio="none"/> : <>
@@ -85,7 +117,7 @@ export default function IntegratedGarden({ garden, stageName }) {
       {item('fence', 650, 380, 180, 130)}
       {item('mushrooms', 530, 435, 90, 60)}
       {item('bench', 1510, 420, 180, 115)}
-      {visible('lanterns') && <g data-decoration="lanterns">
+      {lanterns && <g data-decoration="lanterns">
         <Artwork name="lanterns" x={-30} y={255} width={210} height={320}/>
         <Artwork name="lanterns" x={1590} y={280} width={210} height={340}/>
       </g>}
@@ -99,21 +131,22 @@ export default function IntegratedGarden({ garden, stageName }) {
       {item('butterflies', 265, 490, 210, 70)}
       </>}
       </g>
-      {afterDark && visible('lights') && <g data-garland-glow="" aria-hidden="true">
-        {(paintedGarden ? paintedBulbs : garlandBulbs).map(([x, y]) => <g key={x}>
+      {afterDark && (lanterns || bulbs.length > 0) && <GardenLightPools glowId={glowId}
+        period={period} lanterns={lanterns ? (paintedGarden ? paintedLanterns : gardenLanterns) : []}
+        bulbs={bulbs} stationNight={stationNight && lanterns}/>}
+      {afterDark && bulbs.length > 0 && <g data-garland-glow="" aria-hidden="true">
+        {bulbs.map(([x, y]) => <g key={x}>
           <circle cx={x} cy={y} r={paintedGarden ? 24 : 20} fill={`url(#${glowId})`}/>
           {!paintedGarden && <ellipse cx={x} cy={y} rx="4" ry="6" fill="#fff2a1"/>}
         </g>)}
       </g>}
     </svg>
-    {stationNight && visible('lanterns') && <div className="station-night-lights" aria-hidden="true">
-      {garden.station.name && stationHas(garden.station, 'sign') && <span className="station-sign-light"
+    {stationNight && lanterns && garden.station.name && stationHas(garden.station, 'sign') &&
+      <div className="station-night-lights" aria-hidden="true">
+      <span className="station-sign-light"
         style={{ left: completeStation ? '58.75%' : '57.9%', top: completeStation ? '40.3%' : '39.5%' }}>
         {garden.station.name}
-      </span>}
-      <i style={{ left: '50%', top: '51%' }}/>
-      <i style={{ left: '56%', top: '51%' }}/>
-      <i style={{ left: '63.5%', top: '50%' }}/>
+      </span>
     </div>}
     <span className="garden-stage">{stageName}</span>
   </div>;
