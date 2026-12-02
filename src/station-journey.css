@@ -34,12 +34,13 @@
 .village-scene[data-light=evening]::after{background:linear-gradient(to bottom,#4b498175 0%,#ffb37a31 42%,#352f5419 70%)}
 .village-scene[data-light=night] .village-landscape{filter:brightness(.37) saturate(.65)}
 .village-scene[data-light=night]::after{background:linear-gradient(170deg,#1324479c,#263f7044 65%,#10244454)}
-.village-sky-light{position:absolute;z-index:1;left:var(--sky-x);top:var(--sky-y);transform:translate(-50%,-50%);width:3.3%;aspect-ratio:1;border-radius:50%;background:#fff7c0;box-shadow:0 0 1.8vw .65vw #ffd88980;pointer-events:none;transition:left 30s linear,top 30s linear}
-.village-scene[data-light=morning] .village-sky-light{background:#ffdfa1}
-.village-scene:is([data-light=evening],[data-light=night]) .village-sky-light{width:2.8%;background:radial-gradient(circle at 34% 38%,#ccd4e3 0%,#f4f4e3 68%);box-shadow:0 0 1.7vw .45vw #c9dfff65}
+.village-sky-light{position:absolute;z-index:1;left:var(--sky-x);top:var(--sky-y);transform:translate(-50%,-50%);width:32%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff7c03a,transparent 68%);pointer-events:none;transition:left 30s linear,top 30s linear}
+.village-scene[data-light=morning] .village-sky-light{background:radial-gradient(circle,#ffdfa14a,transparent 68%)}
+.village-scene:is([data-light=evening],[data-light=night]) .village-sky-light{width:2.8%;background:radial-gradient(circle at 34% 38%,#ccd4e3 0%,#f4f4e3 63%,#e0e5e3 69%,transparent 73%);box-shadow:0 0 1.7vw .45vw #c9dfff52}
 .village-lamp-glows{position:absolute;inset:0;z-index:2;pointer-events:none}
 .village-lamp-glows i{position:absolute;width:3px;height:5px;border-radius:2px;background:#fff2b0;box-shadow:0 0 5px 2px #ffd974,0 0 17px 7px #ffae4566}
 .village-lamp-glows .window-glow{width:8%;height:13%;transform:translate(-50%,-50%);background:radial-gradient(ellipse,#ffb94380,transparent 68%);box-shadow:none}
+.village-lamp-glows .village-ground-glow{width:16%;height:10%;opacity:.55}
 @media(prefers-reduced-motion:reduce){.village-landscape,.village-scene::after,.village-sky-light{transition:none}}
 .village-welcome{display:flex;align-items:center;gap:17px;background:#f6f2e1;border:1px solid #e9e1c9;border-radius:15px;margin:17px 0 0;padding:19px;color:#9b8145}.village-welcome h3{margin:0 0 5px;font-size:18px;color:#526940}
 .journey-curtain{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:15px;background:radial-gradient(ellipse,#fffbeeec,#e5ecd4f7);color:#486439;animation:journey-fade .5s ease both;pointer-events:all}
@@ -54,7 +55,14 @@
 .village-reflection{position:absolute;width:4%;height:13%;transform:translateX(-50%);background:repeating-linear-gradient(178deg,transparent 0 9%,#ffdb8aac 10% 12%,transparent 14% 21%);mask-image:radial-gradient(ellipse,#000,transparent 72%);animation:village-shimmer 4s ease-in-out infinite alternate}
 @keyframes village-firefly{0%,43%,100%{opacity:0}10%,22%{opacity:.9}34%{opacity:.35;transform:translate(6px,-9px)}}
 @keyframes village-shimmer{from{opacity:.35;transform:translateX(-50%) scaleX(.7)}to{opacity:.9;transform:translateX(-50%) scaleX(1.13)}}
-.village-doorstep-recipe.ghost{position:absolute;z-index:4;left:29%;top:61%;transform:translate(-50%,-50%);font-size:clamp(9px,1.1vw,13px);padding:4px 8px;max-width:48%;box-shadow:0 3px 12px #50391f5e}
+.village-house-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.village-house-actions .ghost{min-height:44px;justify-content:center;text-align:center;padding:8px;font-size:13px}
+.village-house-actions svg{flex-shrink:0}
+@media(max-width:600px){
+  .village-house-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .village-house-actions button:first-child{grid-column:1/-1}
+  .village-welcome{flex-wrap:wrap}
+}
 .village-recipe p{margin:12px 0;color:inherit;font:inherit;line-height:1.55}
 .village-recipe blockquote{margin:20px 0 0;padding-left:14px;border-left:2px solid #b69350;font-style:italic}
 .village-bakery-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin:12px 0}
@@ -64,6 +72,9 @@ button.village-buns{padding:0;border:0;border-radius:12px;background:none;cursor
 .village-buns img{display:block;width:100%}
 .village-buns:focus-visible{outline:2px solid #fff4d1;outline-offset:3px}
 .village-bakery-veranda .village-buns{left:60%;top:67%;width:19%}
+.village-bakery-veranda[data-light=evening] .village-buns{filter:brightness(.7) drop-shadow(0 3px 3px #47251065)}
+.village-bakery-veranda[data-light=night] .village-buns{filter:brightness(.5) drop-shadow(0 3px 3px #47251065)}
+.village-lamp-glows .veranda-lamp-glow{left:22.3%;top:29%;width:21%;height:39%}
 .garden-artwork[data-light=evening]{filter:brightness(.70) saturate(.84)}
 .garden-artwork[data-light=night]{filter:brightness(.47) saturate(.72)}
 .garden-light-pools{mix-blend-mode:screen}

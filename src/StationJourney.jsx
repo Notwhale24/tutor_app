@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Coins, CookingPot, KeyRound, Mail, Route, ScrollText, X } from 'lucide-react';
+import { ArrowLeft, Check, Coins, CookingPot, KeyRound, Mail, Route, ScrollText, Trees, X } from 'lucide-react';
 import { gardenBalance } from './gardenProgress.js';
 import { GRANDFATHER_LETTER, STATION_STEPS, VILLAGE_STEPS, stationHas, stationReady, villageStage } from './stationProgress.js';
 import villageArrival from './assets/station/village-arrival.webp';
@@ -114,8 +114,8 @@ function Recipe({ onClose }) {
 
 const fireflies = [[58, 63], [61, 58], [65, 60], [68, 55], [72, 60], [76, 57], [59, 70], [67, 67]];
 
-function VillageBakery({ buns, onAction, onClose }) {
-  const [veranda, setVeranda] = useState(buns === 'veranda');
+function VillageBakery({ initialRoom, buns, light, onAction, onClose }) {
+  const [veranda, setVeranda] = useState(initialRoom === 'veranda');
   const [offer, setOffer] = useState(false);
   const title = useRef(null);
   useEffect(() => { title.current.focus(); }, [veranda]);
@@ -124,7 +124,8 @@ function VillageBakery({ buns, onAction, onClose }) {
       <h2 id="bakery-title" ref={title} tabIndex={-1}>{veranda ? 'Веранда у озера' : 'Дедушкина кухня'}</h2>
       <button type="button" className="ghost" onClick={onClose}><ArrowLeft size={16}/> К домику</button>
     </div>
-    <div className={`village-scene village-bakery ${veranda ? 'village-bakery-veranda' : ''}`}>
+    <div className={`village-scene village-bakery ${veranda ? 'village-bakery-veranda' : ''}`}
+      data-light={veranda ? light.period : undefined}>
       <img className="village-landscape" src={veranda ? villageVeranda : villageKitchen}
         alt={veranda ? 'Деревянная веранда с видом на озеро' : 'Кухня с каменной печью и льняной скатертью'}/>
       {!veranda && buns === 'kitchen' && <button type="button" className="village-buns" aria-expanded={offer}
@@ -132,6 +133,9 @@ function VillageBakery({ buns, onAction, onClose }) {
         <img src={cinnamonBuns} alt="Свежие булочки с корицей"/>
       </button>}
       {veranda && buns === 'veranda' && <img className="village-buns" src={cinnamonBuns} alt="Корзинка с булочками на столе"/>}
+      {veranda && light.afterDark && <div className="village-lamp-glows" aria-hidden="true">
+        <i className="window-glow veranda-lamp-glow"/>
+      </div>}
     </div>
     <div className="village-bakery-actions">
       {!veranda && !buns && <button type="button" className="primary" onClick={() => onAction({ type: 'bakeBuns' })}>
@@ -154,15 +158,15 @@ function VillageBakery({ buns, onAction, onClose }) {
 export function VillageArrival({ garden, onAction, onReturn }) {
   const light = useVillageLight();
   const [recipeOpen, setRecipeOpen] = useState(false);
-  const [bakeryOpen, setBakeryOpen] = useState(false);
+  const [bakeryRoom, setBakeryRoom] = useState(null);
   const stage = villageStage(garden.station);
   const hasPier = stationHas(garden.station, 'pier');
   const hasRecipe = stationHas(garden.station, 'mill');
   const [image, description] = villageScenes[stage];
   const next = VILLAGE_STEPS[stage];
   const missing = next ? Math.max(0, Math.ceil(next.cost - gardenBalance(garden))) : 0;
-  if (bakeryOpen && hasRecipe) return <VillageBakery buns={garden.station.buns}
-    onAction={onAction} onClose={() => setBakeryOpen(false)}/>;
+  if (bakeryRoom && hasRecipe) return <VillageBakery initialRoom={bakeryRoom} buns={garden.station.buns} light={light}
+    onAction={onAction} onClose={() => setBakeryRoom(null)}/>;
   return <section className="village-arrival" aria-label="Дедушкин домик в деревне">
     <div className="station-panel-heading"><div><span className="garden-eyebrow">НОВАЯ ГЛАВА</span><h2>Домик у озера</h2><p>Вы с коржиком добрались. Вот он — дедушкин дом и старая мельница.</p></div><button type="button" className="ghost" onClick={onReturn}><Route size={16}/> Вернуться в сад</button></div>
     <div className="village-scene" data-light={light.period}
@@ -170,26 +174,24 @@ export function VillageArrival({ garden, onAction, onReturn }) {
       <img className="village-landscape" src={image} alt={description}/>
       <div className="village-sky-light" aria-hidden="true"/>
       {light.afterDark && <div className="village-lamp-glows" aria-hidden="true">
-        <i style={{ left: '29%', top: '56%' }}/>
-        <i style={{ left: '49%', top: '71%' }}/>
-        <i style={{ left: '64%', top: '75%' }}/>
-        {hasPier && <i style={{ left: '84%', top: '68%' }}/>}
-        {stage > 0 && <><i className="window-glow" style={{ left: '15.5%', top: '47%' }}/><i className="window-glow" style={{ left: '37.5%', top: '47%' }}/></>}
+        {stage > 0 && <>
+          <i className="window-glow" style={{ left: '15.5%', top: '47%' }}/>
+          <i className="window-glow" style={{ left: '37.5%', top: '47%' }}/>
+          <i className="window-glow village-ground-glow" style={{ left: '29%', top: '61%' }}/>
+        </>}
+        {hasPier && <i className="window-glow village-ground-glow" style={{ left: '82%', top: '76%' }}/>}
       </div>}
       {light.period === 'evening' && hasPier && <div className="village-evening-details" aria-hidden="true">
         <span className="village-reflection" style={{ left: '84%', top: '83%' }}/>
         {fireflies.map(([x, y], index) => <i key={index} style={{ left: `${x}%`, top: `${y}%`, '--delay': `${index * 0.65}s` }}/>)}
       </div>}
-      {hasRecipe && <button type="button" className="ghost village-doorstep-recipe" onClick={() => setRecipeOpen(true)}>
-        <ScrollText size={16} aria-hidden="true"/> Дедушкин рецепт
-      </button>}
     </div>
     {recipeOpen && <Recipe onClose={() => setRecipeOpen(false)}/>}
-    {hasRecipe && <div className="village-bakery-actions">
-      <button type="button" className="ghost" onClick={() => setBakeryOpen(true)}><CookingPot size={17}/>
-        {garden.station.buns === 'veranda' ? 'На веранду' : 'На кухню'}
-      </button>
-    </div>}
+    {hasRecipe && <nav className="village-house-actions" aria-label="Дедушкин домик">
+      <button type="button" className="ghost" onClick={() => setRecipeOpen(true)}><ScrollText size={17}/> Дедушкин рецепт</button>
+      <button type="button" className="ghost" onClick={() => setBakeryRoom('kitchen')}><CookingPot size={17}/> На кухню</button>
+      <button type="button" className="ghost" onClick={() => setBakeryRoom('veranda')}><Trees size={17}/> На веранду</button>
+    </nav>}
     <div className="village-welcome">
       <KeyRound size={25}/>
       <div aria-live="polite"><h3>{stage === 0 ? 'Ключ подошёл. Теперь ты дома.' : VILLAGE_STEPS[stage - 1].note}</h3>
