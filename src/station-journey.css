@@ -49,7 +49,7 @@
 @media(max-width:1000px){.station-repairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.station-discovery,.station-panel-heading,.station-departure{align-items:stretch;flex-direction:column;gap:12px}.station-discovery{padding:18px}.station-repairs{gap:9px}.station-repair{padding:13px}.station-journey h3{font-size:20px}.station-name-form{flex-direction:column;align-items:stretch}.station-name-form label{max-width:none}.station-letter{padding:35px 23px 25px}.station-letter-text{font-size:15px}.station-letter-top span{letter-spacing:1px}.journey-curtain strong{font-size:20px}.station-repair .ghost{font-size:10px;padding:6px}.village-welcome h3{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.station-delivery .corgi-flower-runner,.station-delivery .corgi-flower-dog,.journey-curtain{animation:none}}
-.village-evening-details,.station-night-lights{position:absolute;inset:0;z-index:3;pointer-events:none}
+.village-evening-details{position:absolute;inset:0;z-index:3;pointer-events:none}
 .village-evening-details i{position:absolute;width:4px;aspect-ratio:1;border-radius:50%;background:#fff7b2;box-shadow:0 0 8px 3px #ffd65a9c;opacity:0;animation:village-firefly 22s var(--delay) infinite}
 .village-reflection{position:absolute;width:4%;height:13%;transform:translateX(-50%);background:repeating-linear-gradient(178deg,transparent 0 9%,#ffdb8aac 10% 12%,transparent 14% 21%);mask-image:radial-gradient(ellipse,#000,transparent 72%);animation:village-shimmer 4s ease-in-out infinite alternate}
 @keyframes village-firefly{0%,43%,100%{opacity:0}10%,22%{opacity:.9}34%{opacity:.35;transform:translate(6px,-9px)}}
@@ -60,7 +60,6 @@
 .village-recipe blockquote{margin:20px 0 0;padding-left:14px;border-left:2px solid #b69350;font-style:italic}
 .garden-artwork[data-light=evening]{filter:brightness(.70) saturate(.84)}
 .garden-artwork[data-light=night]{filter:brightness(.47) saturate(.72)}
-.station-sign-light{position:absolute;transform:translate(-50%,-50%);max-width:4%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:1px 3px;border-radius:2px;background:#ffe5a7;color:#604020;font-size:clamp(4px,.75vw,10px);box-shadow:0 0 10px 3px #f7bc626d}
 .garden-light-pools{mix-blend-mode:screen}
 .garden-light-pools[data-light=evening]{opacity:.78}
 @media(prefers-reduced-motion:reduce){.village-evening-details i,.village-reflection{animation:none;opacity:.65}}

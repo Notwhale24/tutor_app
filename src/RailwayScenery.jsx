@@ -21,8 +21,8 @@ export default function RailwayScenery({ garden, complete = false }) {
       {rails && <image href={decorationVisible(garden, 'river') ? bridge : dry}
         x="222" y="-8" width="1461" height="896" preserveAspectRatio="none" data-railway="built"/>}
     </>}
-    {stationHas(station, 'sign') && station.name && <text x={complete ? 1034 : 1019} y={complete ? 365 : 357}
-      textAnchor="middle" fill="#503b24" fontSize="10" fontWeight="700"
-      textLength={station.name.length > 8 ? 46 : undefined} lengthAdjust="spacingAndGlyphs">{station.name}</text>}
+    {stationHas(station, 'sign') && station.name && <text data-station-sign="" x={complete ? 1036 : 1025} y={complete ? 365 : 361}
+      textAnchor="middle" fill="#442b1c" fontFamily="Georgia, serif" fontSize="9.5" fontWeight="700"
+      textLength={station.name.length > 7 ? 44 : undefined} lengthAdjust="spacingAndGlyphs">{station.name}</text>}
   </g>;
 }

@@ -44,7 +44,7 @@ const gardenLanterns = [[100, 352, 83, 552], [1717, 397, 1688, 602]];
 const paintedLanterns = [[88, 350, 60, 545], [1678, 360, 1705, 568]];
 const platformLanterns = [[880, 457], [986, 457], [1118, 448]];
 
-function GardenLightPools({ glowId, period, lanterns, bulbs, stationNight }) {
+function GardenLightPools({ glowId, period, lanterns, bulbs, stationNight, facadeLanterns }) {
   const spill = `url(#${glowId}-spill)`;
   return <g data-garden-light-pools="" className="garden-light-pools" data-light={period} aria-hidden="true">
     {bulbs.map(([x, y]) => <ellipse key={x} cx={x} cy={y + 14} rx="42" ry="34" fill={spill} opacity=".27"/>)}
@@ -58,6 +58,10 @@ function GardenLightPools({ glowId, period, lanterns, bulbs, stationNight }) {
       <ellipse cx={x} cy={y + 9} rx="72" ry="26" fill={spill} opacity=".72"/>
       <ellipse cx={x} cy={y - 10} rx="42" ry="46" fill={spill} opacity=".54"/>
       <ellipse cx={x} cy={y} rx="2.5" ry="4" fill="#fff0a7"/>
+    </g>)}
+    {facadeLanterns.map(([x, y]) => <g key={x} data-station-facade-light="">
+      <ellipse cx={x} cy={y - 10} rx="29" ry="48" fill={spill} opacity=".53"/>
+      <ellipse cx={x} cy={y} rx="13" ry="16" fill={spill} opacity=".42"/>
     </g>)}
   </g>;
 }
@@ -88,6 +92,8 @@ export default function IntegratedGarden({ garden, stageName }) {
   const { period, afterDark } = useVillageLight();
   const stationNight = garden.station?.read && period === 'night';
   const completeStation = complete && garden.station?.read && stationHas(garden.station, 'railway');
+  const facadeLanterns = stationNight && stationHas(garden.station, 'sign')
+    ? (completeStation ? [[966, 393], [1033, 392]] : [[961, 388], [1026, 389]]) : [];
   const paintedGarden = completeStation || (complete && !garden.station?.read);
   const bulbs = visible('lights') ? (paintedGarden ? paintedBulbs : garlandBulbs) : [];
   const lanterns = visible('lanterns');
@@ -133,7 +139,7 @@ export default function IntegratedGarden({ garden, stageName }) {
       </g>
       {afterDark && (lanterns || bulbs.length > 0) && <GardenLightPools glowId={glowId}
         period={period} lanterns={lanterns ? (paintedGarden ? paintedLanterns : gardenLanterns) : []}
-        bulbs={bulbs} stationNight={stationNight && lanterns}/>}
+        bulbs={bulbs} stationNight={stationNight && lanterns} facadeLanterns={lanterns ? facadeLanterns : []}/>}
       {afterDark && bulbs.length > 0 && <g data-garland-glow="" aria-hidden="true">
         {bulbs.map(([x, y]) => <g key={x}>
           <circle cx={x} cy={y} r={paintedGarden ? 24 : 20} fill={`url(#${glowId})`}/>
@@ -141,13 +147,6 @@ export default function IntegratedGarden({ garden, stageName }) {
         </g>)}
       </g>}
     </svg>
-    {stationNight && lanterns && garden.station.name && stationHas(garden.station, 'sign') &&
-      <div className="station-night-lights" aria-hidden="true">
-      <span className="station-sign-light"
-        style={{ left: completeStation ? '58.75%' : '57.9%', top: completeStation ? '40.3%' : '39.5%' }}>
-        {garden.station.name}
-      </span>
-    </div>}
     <span className="garden-stage">{stageName}</span>
   </div>;
 }
