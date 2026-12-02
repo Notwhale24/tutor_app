@@ -1,3 +1,5 @@
+import { normalizeStation, stationSpent, stationHas, stationReady, STATION_STEPS, VILLAGE_STEPS } from './stationProgress.js';
+
 export function lessonCoins(minutes = 60) {
   const duration = Number(minutes);
   return Math.round((Number.isFinite(duration) && duration > 0 ? duration : 60) / 3 * 100) / 100;
@@ -29,6 +31,7 @@ export function normalizeGarden(value) {
   const ids = Array.isArray(source.rewarded) ? [...new Set(source.rewarded.filter(x => typeof x === 'string'))] : [];
   return {
     version: source.version === 2 ? 2 : 1,
+    station: normalizeStation(source.station),
     rewarded: ids,
     rewards: Object.fromEntries(ids.map(id => [id, Number.isFinite(source.rewards?.[id]) && source.rewards[id] >= 0 ? source.rewards[id] : 20])),
     owned: DECORATIONS.filter(d => Array.isArray(source.owned) && source.owned.includes(d.id)).map(d => d.id),
@@ -77,7 +80,43 @@ export function rewardLessons(garden, lessons, durationForLesson = l => l.durati
 }
 
 export function gardenBalance(garden) {
-  return Math.round((garden.rewarded.reduce((sum, id) => sum + (garden.rewards[id] ?? 20), 0) - DECORATIONS.filter(d => garden.owned.includes(d.id)).reduce((sum, d) => sum + d.cost, 0)) * 100) / 100;
+  return Math.round((garden.rewarded.reduce((sum, id) => sum + (garden.rewards[id] ?? 20), 0) - DECORATIONS.filter(d => garden.owned.includes(d.id)).reduce((sum, d) => sum + d.cost, 0) - stationSpent(garden.station)) * 100) / 100;
+}
+
+export function updateStation(garden, action) {
+  const station = normalizeStation(garden.station);
+  let next;
+  switch (action.type) {
+    case 'deliver':
+      if (station.delivered) return garden;
+      next = { ...station, delivered: true };
+      break;
+    case 'read':
+      if (!station.delivered || station.read) return garden;
+      next = { ...station, read: true };
+      break;
+    case 'name': {
+      const name = typeof action.name === 'string' ? action.name.trim().slice(0, 32) : '';
+      if (!stationHas(station, 'sign') || !name || name === station.name) return garden;
+      next = { ...station, name };
+      break;
+    }
+    case 'buyVillage':
+    case 'buy': {
+      const steps = action.type === 'buyVillage' ? VILLAGE_STEPS : STATION_STEPS;
+      const step = steps.find(item => item.id === action.id);
+      if (!station.read || (action.type === 'buyVillage' && (!stationReady(station) || !station.visited)) ||
+          !step || stationHas(station, step.id) || (step.requires && !stationHas(station, step.requires)) || gardenBalance(garden) < step.cost) return garden;
+      next = { ...station, purchases: { ...station.purchases, [step.id]: step.cost } };
+      break;
+    }
+    case 'visit':
+      if (!stationReady(station) || station.visited) return garden;
+      next = { ...station, visited: true };
+      break;
+    default: return garden;
+  }
+  return { ...garden, station: next };
 }
 
 export function buyDecoration(garden, id) {

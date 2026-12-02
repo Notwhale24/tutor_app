@@ -1,0 +1,158 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Coins, KeyRound, Mail, Route, X } from 'lucide-react';
+import { gardenBalance } from './gardenProgress.js';
+import { GRANDFATHER_LETTER, STATION_STEPS, VILLAGE_STEPS, stationHas, stationReady, villageStage } from './stationProgress.js';
+import villageArrival from './assets/station/village-arrival.webp';
+import villageHouse from './assets/station/village-house.webp';
+import villageMill from './assets/station/village-mill.webp';
+import villageRestored from './assets/station/village-restored.webp';
+import { useVillageLight } from './villageLight.js';
+import './station-journey.css';
+
+function Letter({ onClose, onContinue }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    dialog.current.showModal();
+    return () => previous?.focus();
+  }, []);
+  return <dialog ref={dialog} className="station-letter" aria-label="Письмо от дедушки" onCancel={onClose}>
+    <button type="button" className="icon-button station-letter-close" aria-label="Закрыть письмо" onClick={onClose}><X size={20}/></button>
+    <div className="station-letter-top"><span>ПИСЬМО, КОТОРОЕ ДОЖДАЛОСЬ ТЕБЯ</span><KeyRound size={32}/></div>
+    <div className="station-letter-text">{GRANDFATHER_LETTER}</div>
+    <button type="button" className="primary" onClick={onContinue}>К старой станции <Route size={17}/></button>
+  </dialog>;
+}
+
+export default function StationJourney({ garden, onAction, travelling, onTravel, onOverlayChange }) {
+  const station = garden.station;
+  const [letter, setLetter] = useState(false);
+  const [delivery, setDelivery] = useState(false);
+  const [name, setName] = useState(station?.name || '');
+  const [notice, setNotice] = useState('');
+  const balance = gardenBalance(garden);
+  const ready = stationReady(station);
+  const completed = STATION_STEPS.filter(step => stationHas(station, step.id)).length;
+  useEffect(() => { setName(station?.name || ''); }, [station?.name]);
+  useEffect(() => {
+    onOverlayChange?.(letter || delivery || travelling);
+    return () => onOverlayChange?.(false);
+  }, [letter, delivery, travelling, onOverlayChange]);
+  useEffect(() => {
+    if (!delivery) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => { setDelivery(false); setLetter(true); }, reduced ? 100 : 2400);
+    return () => clearTimeout(timer);
+  }, [delivery]);
+  const deliver = () => {
+    onAction({ type: 'deliver' });
+    setDelivery(true);
+  };
+  return <section className="station-journey" aria-label="Путешествие в деревню">
+    {!station?.read ? <div className="station-discovery">
+      <div><span className="garden-eyebrow">НОВАЯ ИСТОРИЯ</span><h3>Кажется, коржик что-то нашёл…</h3><p>Он так торопится к тебе. Интересно, что у него в зубах?</p></div>
+      <button type="button" className="primary" disabled={delivery} onClick={station?.delivered ? () => setLetter(true) : deliver}><Mail size={17}/>{delivery ? 'Коржик уже бежит…' : station?.delivered ? 'Открыть письмо' : 'Позвать коржика'}</button>
+    </div> : <>
+      <div className="station-panel-heading"><div><span className="garden-eyebrow">ДОРОГА К ДЕДУШКИНОМУ ДОМУ</span><h3>{station.name || 'Старая станция'}</h3><p>{ready ? 'Всё готово. Домик у озера ждёт тебя.' : 'Почини станцию и проложи путь в деревню.'}</p></div><button type="button" className="ghost" onClick={() => setLetter(true)}><Mail size={15}/> Письмо дедушки</button></div>
+      <div className="station-repairs">{STATION_STEPS.map(step => {
+        const owned = stationHas(station, step.id);
+        const unlocked = !step.requires || stationHas(station, step.requires);
+        const missing = Math.max(0, Math.ceil(step.cost - balance));
+        return <article key={step.id} className={`station-repair ${owned ? 'is-restored' : ''}`}>
+          <div className="station-repair-icon" aria-hidden="true">{owned ? <Check size={21}/> : step.id === 'railway' ? <Route size={21}/> : <span>{STATION_STEPS.indexOf(step) + 1}</span>}</div>
+          <h4>{step.name}</h4><p>{step.description}</p>
+          <button type="button" className="ghost" disabled={owned || !unlocked || missing > 0 || travelling} onClick={() => { onAction({ type: 'buy', id: step.id }); setNotice(`${step.name} — готово!`); }}>
+            {owned ? <><Check size={14}/> Готово</> : <><Coins size={14}/>{step.cost} · {step.action}</>}
+          </button>
+          <small>{owned ? 'Останется навсегда' : !unlocked ? `Сначала ${STATION_STEPS.find(item => item.id === step.requires).name.toLowerCase()}` : missing > 0 ? `Ещё ${missing} монет` : 'Можно восстановить'}</small>
+        </article>;
+      })}</div>
+      {stationHas(station, 'sign') && <form className="station-name-form" onSubmit={event => {
+        event.preventDefault();
+        if (!name.trim()) { setNotice('Придумай название станции'); return; }
+        onAction({ type: 'name', name }); setNotice('Название сохранено');
+      }}>
+        <label htmlFor="station-name">Как назовём станцию?<input id="station-name" value={name} onChange={event => setName(event.target.value)} placeholder="Придумай своё название" maxLength={32} required disabled={travelling}/></label>
+        <button type="submit" className="ghost" disabled={!name.trim() || travelling}>Сохранить название</button>
+      </form>}
+      <div className="station-departure"><span>{completed} из 4 приготовлений завершено{completed === 4 && !station.name ? ' · осталось назвать станцию' : ''}</span>
+        {ready && <button type="button" className="primary" disabled={travelling} onClick={onTravel}><Route size={18}/>{travelling ? 'Отправляемся…' : 'Отправиться в деревню'}</button>}
+      </div>
+      <p className="station-notice" role="status">{notice}</p>
+    </>}
+    {delivery && <div className="station-delivery" role="status"><div className="corgi-flower-runner"><div className="corgi-flower-dog"/><span className="station-envelope">✉</span></div><p>Коржик принёс тебе письмо!</p></div>}
+    {letter && <Letter onClose={() => setLetter(false)} onContinue={() => { onAction({ type: 'read' }); setLetter(false); }}/>}
+  </section>;
+}
+
+const villageScenes = [
+  [villageArrival, 'Дедушкин домик с закрытыми ставнями, старая мельница и озеро'],
+  [villageHouse, 'Домик с открытыми ставнями и светом в окнах'],
+  [villageMill, 'Починенный домик и мельница с новыми крыльями'],
+  [villageRestored, 'Обустроенная деревня с деревянной лодкой у причала'],
+];
+
+function Recipe({ onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    dialog.current.showModal();
+    return () => previous?.focus();
+  }, []);
+  return <dialog ref={dialog} className="station-letter village-recipe" aria-labelledby="recipe-title"
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <button type="button" className="icon-button station-letter-close" aria-label="Закрыть рецепт" onClick={onClose}><X size={20}/></button>
+    <h3 id="recipe-title">Дедушкины булочки с корицей</h3>
+    <p>Замеси мягкое тесто из 350 г муки, 180 мл тёплого молока, 5 г сухих дрожжей, яйца, 40 г сливочного масла, 2 ложек сахара и щепотки соли. Дай ему подняться около часа.</p>
+    <p>Раскатай тесто, смажь 30 г мягкого масла, посыпь 3 ложками сахара и 2 чайными ложками корицы. Сверни рулетом, разрежь на 8 булочек и дай им постоять 25 минут. Выпекай при 180 °C около 20–25 минут, до румяной корочки.</p>
+    <blockquote>«Первую булочку съешь тёплой у окна. И не забудь погладить коржика».<br/>Дедушка</blockquote>
+  </dialog>;
+}
+
+const fireflies = [[58, 63], [61, 58], [65, 60], [68, 55], [72, 60], [76, 57], [59, 70], [67, 67]];
+
+export function VillageArrival({ garden, onAction, onReturn }) {
+  const light = useVillageLight();
+  const [recipeOpen, setRecipeOpen] = useState(false);
+  const stage = villageStage(garden.station);
+  const hasPier = stationHas(garden.station, 'pier');
+  const morningBasket = light.period === 'morning' && stationHas(garden.station, 'mill');
+  const [image, description] = villageScenes[stage];
+  const next = VILLAGE_STEPS[stage];
+  const missing = next ? Math.max(0, Math.ceil(next.cost - gardenBalance(garden))) : 0;
+  return <section className="village-arrival" aria-label="Дедушкин домик в деревне">
+    <div className="station-panel-heading"><div><span className="garden-eyebrow">НОВАЯ ГЛАВА</span><h2>Домик у озера</h2><p>Вы с коржиком добрались. Вот он — дедушкин дом и старая мельница.</p></div><button type="button" className="ghost" onClick={onReturn}><Route size={16}/> Вернуться в сад</button></div>
+    <div className="village-scene" data-light={light.period}
+      style={{ '--sky-x': `${light.x}%`, '--sky-y': `${light.y}%` }}>
+      <img className="village-landscape" src={image} alt={description}/>
+      <div className="village-sky-light" aria-hidden="true"/>
+      {light.afterDark && <div className="village-lamp-glows" aria-hidden="true">
+        <i style={{ left: '29%', top: '56%' }}/>
+        <i style={{ left: '49%', top: '71%' }}/>
+        <i style={{ left: '64%', top: '75%' }}/>
+        {hasPier && <i style={{ left: '84%', top: '68%' }}/>}
+        {stage > 0 && <><i className="window-glow" style={{ left: '15.5%', top: '47%' }}/><i className="window-glow" style={{ left: '37.5%', top: '47%' }}/></>}
+      </div>}
+      {light.period === 'evening' && hasPier && <div className="village-evening-details" aria-hidden="true">
+        <span className="village-reflection" style={{ left: '84%', top: '83%' }}/>
+        {fireflies.map(([x, y], index) => <i key={index} style={{ left: `${x}%`, top: `${y}%`, '--delay': `${index * 0.65}s` }}/>)}
+      </div>}
+      {morningBasket && <button type="button" className="ghost village-basket" onClick={() => setRecipeOpen(true)}>
+      <span aria-hidden="true">🧺</span> Свежие булочки · открыть рецепт
+      </button>}
+    </div>
+    {recipeOpen && <Recipe onClose={() => setRecipeOpen(false)}/>}
+    <div className="village-welcome">
+      <KeyRound size={25}/>
+      <div aria-live="polite"><h3>{stage === 0 ? 'Ключ подошёл. Теперь ты дома.' : VILLAGE_STEPS[stage - 1].note}</h3>
+        {missing > 0 && <p>Для следующего улучшения нужно ещё {missing} монет.</p>}
+      </div>
+      {next && <button type="button" className="ghost" disabled={missing > 0}
+        onClick={() => onAction({ type: 'buyVillage', id: next.id })}><Coins size={16}/>{next.cost} · {next.name}</button>}
+    </div>
+  </section>;
+}
+
+export function JourneyCurtain() {
+  return <div className="journey-curtain" role="status"><Route size={52}/><strong>Едем к домику у озера…</strong><span>Коржик отправляется с тобой.</span></div>;
+}

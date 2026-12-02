@@ -12,7 +12,7 @@ import cozyStitchArt from './assets/cozy-stitch-art.png';
 import CorgiPlayground from './CorgiPlayground';
 import SuccessGarden from './SuccessGarden';
 import CorgiFlowerVisit from './CorgiFlowerVisit';
-import { initializeGarden, rewardLessons, buyDecoration, completesDay } from './gardenProgress';
+import { initializeGarden, rewardLessons, buyDecoration, completesDay, updateStation } from './gardenProgress';
 import useDailyMessages from './useDailyMessages';
 import { supabase } from './supabaseClient';
 import SchedulePage from './SchedulePage';
@@ -131,6 +131,8 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
     return initializeGarden(initialGarden ?? saved, lessons);
   });
   const [flowerVisit, setFlowerVisit] = useState(false);
+  const [journeyOverlay, setJourneyOverlay] = useState(false);
+  const onStationAction = useCallback(action => setGarden(previous => updateStation(previous, action)), []);
   const [gardenSaveError, setGardenSaveError] = useState(false);
   const closeFlowerVisit = useCallback(() => setFlowerVisit(false), []);
   useEffect(() => {
@@ -407,7 +409,7 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
       </aside>
 
       {sidebarOpen && <div className="backdrop" onClick={() => setSidebarOpen(false)} />}
-      <CorgiPlayground paused={Boolean(flowerVisit || sidebarOpen || studentModal || editStudent || lessonModal || editLesson || homeworkModal || editHomework || paymentModal || importConfirmData)} />
+      <CorgiPlayground paused={Boolean(flowerVisit || journeyOverlay || sidebarOpen || studentModal || editStudent || lessonModal || editLesson || homeworkModal || editHomework || paymentModal || importConfirmData)} />
       {flowerVisit && <CorgiFlowerVisit onClose={closeFlowerVisit} />}
 
       <main className="main">
@@ -428,6 +430,8 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
             payments={payments}
             studentMap={studentMap}
             garden={garden}
+            onStationAction={onStationAction}
+            onJourneyOverlayChange={setJourneyOverlay}
             onGardenBuy={id => setGarden(prev => buyDecoration(prev, id))}
             onGardenToggle={id => setGarden(prev => prev.owned.includes(id) ? { ...prev, hidden: prev.hidden.includes(id) ? prev.hidden.filter(x => x !== id) : [...prev.hidden, id] } : prev)}
             gardenCloudEnabled={initialGarden !== undefined}
@@ -508,7 +512,7 @@ function Stat({ icon: Icon, label, value, hint }) {
   return <div className="stat card"><div className="stat-icon"><Icon size={20} /></div><div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div></div>;
 }
 
-function Dashboard({ students, lessons, homework, payments, studentMap, onLessonUpdate, onAddLesson, onHomework, onStudent, garden, onGardenBuy, onGardenToggle, gardenCloudEnabled, gardenSaveError }) {
+function Dashboard({ students, lessons, homework, payments, studentMap, onLessonUpdate, onAddLesson, onHomework, onStudent, garden, onGardenBuy, onGardenToggle, gardenCloudEnabled, gardenSaveError, onStationAction, onJourneyOverlayChange }) {
   const dailyMessages = useDailyMessages();
   const currentDate = new Date();
   const days = [
@@ -544,7 +548,7 @@ function Dashboard({ students, lessons, homework, payments, studentMap, onLesson
           </section>;
         })}
       </div>
-      <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle} cloudEnabled={gardenCloudEnabled} saveError={gardenSaveError} />
+      <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle} cloudEnabled={gardenCloudEnabled} saveError={gardenSaveError} onStationAction={onStationAction} onJourneyOverlayChange={onJourneyOverlayChange} />
       <div className="dashboard-side">
       <section className="card section-card garden-homework">
         <CozyArt scene="krosh" />

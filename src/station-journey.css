@@ -1,0 +1,64 @@
+.station-journey{margin-top:22px;padding-top:22px;border-top:1px solid #e8e4d7;color:#435635}
+.station-discovery,.station-panel-heading,.station-departure{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.station-discovery{padding:24px;border:1px solid #e6dfc8;border-radius:18px;background:linear-gradient(125deg,#f4f1df,#fcfaf2)}
+.station-journey h3,.village-arrival h2{font-size:23px;letter-spacing:-.4px;margin:9px 0}
+.station-journey p,.village-arrival p{font-size:12px;line-height:1.7;color:#839073;margin:0}
+.station-journey .primary,.station-letter .primary{background:#5e7848;border-color:#5e7848;border-radius:12px}
+.station-journey .primary:disabled{opacity:.6;cursor:wait}
+.station-panel-heading>.ghost{font-size:12px;white-space:nowrap}
+.station-repairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.station-repair{background:#faf9ef;border:1px solid #e6e3cf;border-radius:16px;padding:18px;display:flex;align-items:flex-start;flex-direction:column;gap:10px}
+.station-repair.is-restored{background:#f1f5e9;border-color:#d9e3cb}
+.station-repair-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#ede6cb;color:#987540;font-weight:700}
+.is-restored .station-repair-icon{background:#dee9cf;color:#62804a}
+.station-repair h4{font-size:15px;margin:0}.station-repair p{flex:1}
+.station-repair .ghost{font-size:11px;line-height:1.5;min-height:42px;width:100%;flex-wrap:wrap}
+.station-repair button:disabled{opacity:.6;cursor:default}.station-repair small{font-size:10px;color:#92977f}
+.station-name-form{display:flex;align-items:flex-end;gap:12px;margin:20px 0;padding:18px;background:#f7f5e8;border:1px solid #e6e1ca;border-radius:15px}
+.station-name-form label{display:grid;gap:8px;font-size:12px;flex:1;max-width:410px}.station-name-form input{width:100%;box-sizing:border-box;padding:11px 13px;background:#fffefa;border:1px solid #d9ddc8;border-radius:10px;color:#435635;font:inherit}
+.station-departure{margin-top:20px}.station-departure>span{font-size:12px;color:#849171}.station-notice{min-height:20px;margin-top:10px!important}
+.station-letter{position:relative;width:min(620px,calc(100vw - 32px));box-sizing:border-box;max-height:calc(100dvh - 40px);overflow-y:auto;margin:auto;padding:38px 43px;border:1px solid #d6c49d;border-radius:9px 20px 12px 19px;background:radial-gradient(ellipse at top left,#fffdf0,#f4e8cc);color:#5a4730;box-shadow:0 25px 100px #30291b44}
+.station-letter::backdrop{background:#27301f96;backdrop-filter:blur(4px)}.station-letter-close{position:absolute;right:10px;top:10px}
+.station-letter-top{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:10px 0 20px;color:#a48a55}.station-letter-top span{font-size:9px;letter-spacing:2px;font-weight:700}
+.station-letter-text{font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.7;white-space:pre-wrap}.station-letter-text::first-line{font-size:26px;font-weight:700}
+.station-letter>.primary{margin-top:26px;width:100%;font-size:14px;padding:13px}
+.station-delivery{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);z-index:44;background:#fffbed;border:1px solid #e7dfc0;padding:20px 30px;border-radius:18px;box-shadow:0 12px 60px #52624025;pointer-events:none}
+.station-delivery .corgi-flower-runner{bottom:48px}.station-envelope{position:absolute;left:86px;top:46px;font-size:37px;color:#ac7146;text-shadow:1px 1px #fff4d3;transform:rotate(-10deg)}
+.station-delivery p{color:#5c744b;font-size:14px}
+.village-scene{position:relative;isolation:isolate;overflow:hidden;border-radius:17px;margin-top:16px;background:#1a253e}
+.village-landscape{display:block;width:100%;aspect-ratio:1760/896;object-fit:cover;transition:filter 1.4s ease}
+.village-scene::after{content:'';position:absolute;inset:0;pointer-events:none;transition:background 1.4s ease}
+.village-scene[data-light=morning] .village-landscape{filter:sepia(.14) brightness(1.02) saturate(.9)}
+.village-scene[data-light=morning]::after{background:linear-gradient(145deg,#ffd49637,transparent 58%)}
+.village-scene[data-light=evening] .village-landscape{filter:brightness(.62) saturate(.83)}
+.village-scene[data-light=evening]::after{background:linear-gradient(to bottom,#4b498175 0%,#ffb37a31 42%,#352f5419 70%)}
+.village-scene[data-light=night] .village-landscape{filter:brightness(.37) saturate(.65)}
+.village-scene[data-light=night]::after{background:linear-gradient(170deg,#1324479c,#263f7044 65%,#10244454)}
+.village-sky-light{position:absolute;z-index:1;left:var(--sky-x);top:var(--sky-y);transform:translate(-50%,-50%);width:3.3%;aspect-ratio:1;border-radius:50%;background:#fff7c0;box-shadow:0 0 1.8vw .65vw #ffd88980;pointer-events:none;transition:left 30s linear,top 30s linear}
+.village-scene[data-light=morning] .village-sky-light{background:#ffdfa1}
+.village-scene:is([data-light=evening],[data-light=night]) .village-sky-light{width:2.8%;background:radial-gradient(circle at 34% 38%,#ccd4e3 0%,#f4f4e3 68%);box-shadow:0 0 1.7vw .45vw #c9dfff65}
+.village-lamp-glows{position:absolute;inset:0;z-index:2;pointer-events:none}
+.village-lamp-glows i{position:absolute;width:3px;height:5px;border-radius:2px;background:#fff2b0;box-shadow:0 0 5px 2px #ffd974,0 0 17px 7px #ffae4566}
+.village-lamp-glows .window-glow{width:8%;height:13%;transform:translate(-50%,-50%);background:radial-gradient(ellipse,#ffb94380,transparent 68%);box-shadow:none}
+@media(prefers-reduced-motion:reduce){.village-landscape,.village-scene::after,.village-sky-light{transition:none}}
+.village-welcome{display:flex;align-items:center;gap:17px;background:#f6f2e1;border:1px solid #e9e1c9;border-radius:15px;margin:17px 0 0;padding:19px;color:#9b8145}.village-welcome h3{margin:0 0 5px;font-size:18px;color:#526940}
+.journey-curtain{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:15px;background:radial-gradient(ellipse,#fffbeeec,#e5ecd4f7);color:#486439;animation:journey-fade .5s ease both;pointer-events:all}
+.journey-curtain>svg{color:#829664}.journey-curtain strong{font-size:25px}.journey-curtain span{font-size:14px;color:#839171}
+@keyframes journey-fade{from{opacity:0}to{opacity:1}}
+.station-journey button:focus-visible,.station-letter button:focus-visible{outline:3px solid #91a673;outline-offset:3px}
+@media(max-width:1000px){.station-repairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.station-discovery,.station-panel-heading,.station-departure{align-items:stretch;flex-direction:column;gap:12px}.station-discovery{padding:18px}.station-repairs{gap:9px}.station-repair{padding:13px}.station-journey h3{font-size:20px}.station-name-form{flex-direction:column;align-items:stretch}.station-name-form label{max-width:none}.station-letter{padding:35px 23px 25px}.station-letter-text{font-size:15px}.station-letter-top span{letter-spacing:1px}.journey-curtain strong{font-size:20px}.station-repair .ghost{font-size:10px;padding:6px}.village-welcome h3{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.station-delivery .corgi-flower-runner,.station-delivery .corgi-flower-dog,.journey-curtain{animation:none}}
+.village-evening-details,.station-night-lights{position:absolute;inset:0;z-index:3;pointer-events:none}
+.village-evening-details i{position:absolute;width:4px;aspect-ratio:1;border-radius:50%;background:#fff7b2;box-shadow:0 0 8px 3px #ffd65a9c;opacity:0;animation:village-firefly 22s var(--delay) infinite}
+.village-reflection{position:absolute;width:4%;height:13%;transform:translateX(-50%);background:repeating-linear-gradient(178deg,transparent 0 9%,#ffdb8aac 10% 12%,transparent 14% 21%);mask-image:radial-gradient(ellipse,#000,transparent 72%);animation:village-shimmer 4s ease-in-out infinite alternate}
+@keyframes village-firefly{0%,43%,100%{opacity:0}10%,22%{opacity:.9}34%{opacity:.35;transform:translate(6px,-9px)}}
+@keyframes village-shimmer{from{opacity:.35;transform:translateX(-50%) scaleX(.7)}to{opacity:.9;transform:translateX(-50%) scaleX(1.13)}}
+.village-basket.ghost{position:absolute;z-index:4;left:29%;top:61%;transform:translate(-50%,-50%);font-size:clamp(9px,1.1vw,13px);padding:4px 8px;max-width:48%;box-shadow:0 3px 12px #50391f5e}
+.village-basket span{font-size:clamp(15px,2.4vw,27px)}
+.village-recipe p{margin:12px 0;color:inherit;font:inherit;line-height:1.55}
+.village-recipe blockquote{margin:20px 0 0;padding-left:14px;border-left:2px solid #b69350;font-style:italic}
+.garden-painted[data-station-night=true]>svg{filter:brightness(.47) saturate(.72);background:#263957}
+.station-sign-light{position:absolute;transform:translate(-50%,-50%);max-width:4%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:1px 3px;border-radius:2px;background:#ffe5a7;color:#604020;font-size:clamp(4px,.75vw,10px);box-shadow:0 0 10px 3px #f7bc626d}
+.station-night-lights i{position:absolute;width:4px;height:7px;border-radius:3px;background:#fff0a7;box-shadow:0 0 6px 3px #ffc565,0 4px 13px 8px #f6a84282}
+@media(prefers-reduced-motion:reduce){.village-evening-details i,.village-reflection{animation:none;opacity:.65}}

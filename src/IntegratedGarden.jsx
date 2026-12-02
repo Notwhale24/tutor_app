@@ -2,6 +2,9 @@ import React, { useId } from 'react';
 import { DECORATIONS, decorationVisible } from './gardenProgress.js';
 import { isCompleteGarden, plantArtwork } from './gardenArtwork.js';
 import lightsIcon from './assets/garden/lights.webp';
+import RailwayScenery from './RailwayScenery.jsx';
+import { stationHas } from './stationProgress.js';
+import { useVillageLight } from './villageLight.js';
 
 const assets = import.meta.glob('./assets/garden/integrated/*.webp', { eager: true, query: '?url', import: 'default' });
 const plants = new Set(['apple', 'pear', 'cherry', 'flowers', 'tulips']);
@@ -56,15 +59,21 @@ function Garland({ garden, glowId }) {
 export default function IntegratedGarden({ garden, stageName }) {
   const glowId = `garden-glow-${useId().replace(/:/g, '')}`;
   const visible = id => decorationVisible(garden, id);
+  const complete = isCompleteGarden(garden);
+  const { period } = useVillageLight();
+  const stationNight = garden.station?.read && period === 'night';
+  const completeStation = complete && garden.station?.read && stationHas(garden.station, 'railway');
   const meadow = visible('river') ? 'meadow-river-quiet' : 'meadow-quiet';
   const landscape = visible('pond') ? `${meadow}-pond` : meadow;
   const names = DECORATIONS.filter(d => visible(d.id)).map(d => d.name);
   const item = (id, x, y, width, height, fit = 'xMidYMax meet') => visible(id) && <g data-decoration={id}><Artwork name={id} x={x} y={y} width={width} height={height} preserveAspectRatio={fit}/></g>;
-  return <div className="garden-landscape garden-painted">
+  return <div className="garden-landscape garden-painted" data-station-night={stationNight || undefined}>
     <svg viewBox="0 0 1760 896" role="img" aria-label={`${stageName}. ${names.length ? names.join(', ') : 'Украшений пока нет'}`}>
       <defs><radialGradient id={glowId}><stop stopColor="#ffd44b" stopOpacity=".5"/><stop offset="1" stopColor="#ffcb3c" stopOpacity="0"/></radialGradient></defs>
-      {isCompleteGarden(garden) ? <Artwork name="complete" preserveAspectRatio="none"/> : <>
+      {completeStation ? <RailwayScenery garden={garden} complete/> :
+        complete && !garden.station?.read ? <Artwork name="complete" preserveAspectRatio="none"/> : <>
       <Artwork name={landscape} preserveAspectRatio="none"/>
+      <RailwayScenery garden={garden}/>
       <Plant garden={garden} id="apple" x={-10} y={15} width={470} height={450}/>
       <Plant garden={garden} id="cherry" x={445} y={95} width={440} height={395}/>
       <Plant garden={garden} id="pear" x={1320} y={70} width={440} height={450}/>
@@ -86,6 +95,15 @@ export default function IntegratedGarden({ garden, stageName }) {
       {item('butterflies', 265, 490, 210, 70)}
       </>}
     </svg>
+    {stationNight && visible('lanterns') && <div className="station-night-lights" aria-hidden="true">
+      {garden.station.name && stationHas(garden.station, 'sign') && <span className="station-sign-light"
+        style={{ left: completeStation ? '58.75%' : '57.9%', top: completeStation ? '40.3%' : '39.5%' }}>
+        {garden.station.name}
+      </span>}
+      <i style={{ left: '50%', top: '51%' }}/>
+      <i style={{ left: '56%', top: '51%' }}/>
+      <i style={{ left: '63.5%', top: '50%' }}/>
+    </div>}
     <span className="garden-stage">{stageName}</span>
   </div>;
 }
