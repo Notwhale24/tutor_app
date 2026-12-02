@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Coins, KeyRound, Mail, Route, X } from 'lucide-react';
+import { Check, Coins, KeyRound, Mail, Route, ScrollText, X } from 'lucide-react';
 import { gardenBalance } from './gardenProgress.js';
 import { GRANDFATHER_LETTER, STATION_STEPS, VILLAGE_STEPS, stationHas, stationReady, villageStage } from './stationProgress.js';
 import villageArrival from './assets/station/village-arrival.webp';
@@ -116,7 +116,7 @@ export function VillageArrival({ garden, onAction, onReturn }) {
   const [recipeOpen, setRecipeOpen] = useState(false);
   const stage = villageStage(garden.station);
   const hasPier = stationHas(garden.station, 'pier');
-  const morningBasket = light.period === 'morning' && stationHas(garden.station, 'mill');
+  const hasRecipe = stationHas(garden.station, 'mill');
   const [image, description] = villageScenes[stage];
   const next = VILLAGE_STEPS[stage];
   const missing = next ? Math.max(0, Math.ceil(next.cost - gardenBalance(garden))) : 0;
@@ -137,8 +137,8 @@ export function VillageArrival({ garden, onAction, onReturn }) {
         <span className="village-reflection" style={{ left: '84%', top: '83%' }}/>
         {fireflies.map(([x, y], index) => <i key={index} style={{ left: `${x}%`, top: `${y}%`, '--delay': `${index * 0.65}s` }}/>)}
       </div>}
-      {morningBasket && <button type="button" className="ghost village-basket" onClick={() => setRecipeOpen(true)}>
-      <span aria-hidden="true">🧺</span> Свежие булочки · открыть рецепт
+      {hasRecipe && <button type="button" className="ghost village-doorstep-recipe" onClick={() => setRecipeOpen(true)}>
+        <ScrollText size={16} aria-hidden="true"/> Дедушкин рецепт
       </button>}
     </div>
     {recipeOpen && <Recipe onClose={() => setRecipeOpen(false)}/>}

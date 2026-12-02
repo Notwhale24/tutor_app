@@ -54,8 +54,7 @@
 .village-reflection{position:absolute;width:4%;height:13%;transform:translateX(-50%);background:repeating-linear-gradient(178deg,transparent 0 9%,#ffdb8aac 10% 12%,transparent 14% 21%);mask-image:radial-gradient(ellipse,#000,transparent 72%);animation:village-shimmer 4s ease-in-out infinite alternate}
 @keyframes village-firefly{0%,43%,100%{opacity:0}10%,22%{opacity:.9}34%{opacity:.35;transform:translate(6px,-9px)}}
 @keyframes village-shimmer{from{opacity:.35;transform:translateX(-50%) scaleX(.7)}to{opacity:.9;transform:translateX(-50%) scaleX(1.13)}}
-.village-basket.ghost{position:absolute;z-index:4;left:29%;top:61%;transform:translate(-50%,-50%);font-size:clamp(9px,1.1vw,13px);padding:4px 8px;max-width:48%;box-shadow:0 3px 12px #50391f5e}
-.village-basket span{font-size:clamp(15px,2.4vw,27px)}
+.village-doorstep-recipe.ghost{position:absolute;z-index:4;left:29%;top:61%;transform:translate(-50%,-50%);font-size:clamp(9px,1.1vw,13px);padding:4px 8px;max-width:48%;box-shadow:0 3px 12px #50391f5e}
 .village-recipe p{margin:12px 0;color:inherit;font:inherit;line-height:1.55}
 .village-recipe blockquote{margin:20px 0 0;padding-left:14px;border-left:2px solid #b69350;font-style:italic}
 .garden-artwork[data-light=evening]{filter:brightness(.70) saturate(.84)}
