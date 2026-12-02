@@ -28,9 +28,19 @@ const anchors = [
   { id: 'pear', x: 1372, y: 230, ground: 500 },
 ];
 
-function Garland({ garden, glowId }) {
+const garlandSpans = [[anchors[0], { x: 480, y: 340 }, anchors[1], 11], [anchors[1], { x: 1050, y: 380 }, anchors[2], 15]];
+const garlandBulbs = garlandSpans.flatMap(([a, c, b, count]) => Array.from({ length: count }, (_, i) => {
+  const t = (i + 0.4) / count, u = 1 - t;
+  return [u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y + 16];
+}));
+// The two full garden illustrations share the same painted garland.
+const paintedBulbs = [[248,205],[288,219],[322,235],[358,249],[392,263],[429,268],
+  [476,264],[521,251],[549,242],[588,229],[615,218],[641,207],[686,216],[714,231],
+  [758,239],[806,249],[846,263],[898,276],[951,285],[1007,291],[1068,295],
+  [1125,292],[1184,285],[1232,278],[1288,269],[1335,257],[1375,238],[1422,219]];
+
+function Garland({ garden }) {
   if (!decorationVisible(garden, 'lights')) return null;
-  const spans = [[anchors[0], { x: 480, y: 340 }, anchors[1], 11], [anchors[1], { x: 1050, y: 380 }, anchors[2], 15]];
   return <g data-decoration="lights">
     {anchors.map(a => (!decorationVisible(garden, a.id) || plantArtwork(garden, a.id).level < 3) &&
       <g key={a.id} data-garland-support={a.id}>
@@ -38,21 +48,13 @@ function Garland({ garden, glowId }) {
         <path d={`M${a.x - 2} ${a.ground - 5}V${a.y - 10}`} stroke="#b48a51" strokeWidth="3"/>
         <ellipse cx={a.x} cy={a.ground + 2} rx="13" ry="3" fill="#38502b" opacity=".2"/>
       </g>)}
-    {spans.map(([a, c, b, count], span) => <g key={span}>
-      <path d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} fill="none" stroke="#58462c" strokeWidth="3"/>
-      {Array.from({ length: count }, (_, i) => {
-        const t = (i + 0.4) / count, u = 1 - t;
-        const x = u * u * a.x + 2 * u * t * c.x + t * t * b.x;
-        const y = u * u * a.y + 2 * u * t * c.y + t * t * b.y;
-        return <g key={i} transform={`translate(${x} ${y})`}>
-          <circle cy="13" r="17" fill={`url(#${glowId})`}/>
+    {garlandSpans.map(([a, c, b]) =>
+      <path key={a.id} d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} fill="none" stroke="#58462c" strokeWidth="3"/>)}
+    {garlandBulbs.map(([x, y]) => <g key={x} transform={`translate(${x} ${y - 16})`}>
           <path d="M0 0V8" stroke="#4c3b28" strokeWidth="2"/>
           <rect x="-3.5" y="7" width="7" height="5" rx="1" fill="#7c6133"/>
-          <ellipse cy="16" rx="5" ry="7" fill="#ffdb62"/>
-          <ellipse cx="-1" cy="15" rx="2.8" ry="4.8" fill="#fff9bd"/>
-        </g>;
-      })}
-    </g>)}
+          <ellipse cy="16" rx="5" ry="7" fill="#e1c276"/>
+        </g>)}
   </g>;
 }
 
@@ -60,9 +62,10 @@ export default function IntegratedGarden({ garden, stageName }) {
   const glowId = `garden-glow-${useId().replace(/:/g, '')}`;
   const visible = id => decorationVisible(garden, id);
   const complete = isCompleteGarden(garden);
-  const { period } = useVillageLight();
+  const { period, afterDark } = useVillageLight();
   const stationNight = garden.station?.read && period === 'night';
   const completeStation = complete && garden.station?.read && stationHas(garden.station, 'railway');
+  const paintedGarden = completeStation || (complete && !garden.station?.read);
   const meadow = visible('river') ? 'meadow-river-quiet' : 'meadow-quiet';
   const landscape = visible('pond') ? `${meadow}-pond` : meadow;
   const names = DECORATIONS.filter(d => visible(d.id)).map(d => d.name);
@@ -70,6 +73,7 @@ export default function IntegratedGarden({ garden, stageName }) {
   return <div className="garden-landscape garden-painted" data-station-night={stationNight || undefined}>
     <svg viewBox="0 0 1760 896" role="img" aria-label={`${stageName}. ${names.length ? names.join(', ') : 'Украшений пока нет'}`}>
       <defs><radialGradient id={glowId}><stop stopColor="#ffd44b" stopOpacity=".5"/><stop offset="1" stopColor="#ffcb3c" stopOpacity="0"/></radialGradient></defs>
+      <g className="garden-artwork" data-light={period}>
       {completeStation ? <RailwayScenery garden={garden} complete/> :
         complete && !garden.station?.read ? <Artwork name="complete" preserveAspectRatio="none"/> : <>
       <Artwork name={landscape} preserveAspectRatio="none"/>
@@ -85,7 +89,7 @@ export default function IntegratedGarden({ garden, stageName }) {
         <Artwork name="lanterns" x={-30} y={255} width={210} height={320}/>
         <Artwork name="lanterns" x={1590} y={280} width={210} height={340}/>
       </g>}
-      <Garland garden={garden} glowId={glowId}/>
+      <Garland garden={garden}/>
       <Plant garden={garden} id="flowers" x={-5} y={535} width={385} height={205}/>
       {item('gnome', 392, 552, 115, 165)}
       <Plant garden={garden} id="tulips" x={455} y={610} width={285} height={190}/>
@@ -94,6 +98,13 @@ export default function IntegratedGarden({ garden, stageName }) {
       {item('picnic', 15, 665, 440, 220)}
       {item('butterflies', 265, 490, 210, 70)}
       </>}
+      </g>
+      {afterDark && visible('lights') && <g data-garland-glow="" aria-hidden="true">
+        {(paintedGarden ? paintedBulbs : garlandBulbs).map(([x, y]) => <g key={x}>
+          <circle cx={x} cy={y} r={paintedGarden ? 24 : 20} fill={`url(#${glowId})`}/>
+          {!paintedGarden && <ellipse cx={x} cy={y} rx="4" ry="6" fill="#fff2a1"/>}
+        </g>)}
+      </g>}
     </svg>
     {stationNight && visible('lanterns') && <div className="station-night-lights" aria-hidden="true">
       {garden.station.name && stationHas(garden.station, 'sign') && <span className="station-sign-light"
