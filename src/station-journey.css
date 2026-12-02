@@ -57,6 +57,13 @@
 .village-doorstep-recipe.ghost{position:absolute;z-index:4;left:29%;top:61%;transform:translate(-50%,-50%);font-size:clamp(9px,1.1vw,13px);padding:4px 8px;max-width:48%;box-shadow:0 3px 12px #50391f5e}
 .village-recipe p{margin:12px 0;color:inherit;font:inherit;line-height:1.55}
 .village-recipe blockquote{margin:20px 0 0;padding-left:14px;border-left:2px solid #b69350;font-style:italic}
+.village-bakery-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin:12px 0}
+.village-bakery-actions p{margin:0 auto 0 0}
+.village-buns{position:absolute;left:63%;top:69%;width:17%;min-width:44px;min-height:44px;object-fit:contain;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 3px #47251065)}
+button.village-buns{padding:0;border:0;border-radius:12px;background:none;cursor:pointer}
+.village-buns img{display:block;width:100%}
+.village-buns:focus-visible{outline:2px solid #fff4d1;outline-offset:3px}
+.village-bakery-veranda .village-buns{left:60%;top:67%;width:19%}
 .garden-artwork[data-light=evening]{filter:brightness(.70) saturate(.84)}
 .garden-artwork[data-light=night]{filter:brightness(.47) saturate(.72)}
 .garden-light-pools{mix-blend-mode:screen}

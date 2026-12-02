@@ -33,6 +33,7 @@ export function normalizeStation(value) {
     purchases: Object.fromEntries([...STATION_STEPS, ...VILLAGE_STEPS].filter(step => Number.isFinite(source.purchases?.[step.id]) && source.purchases[step.id] >= 0)
       .map(step => [step.id, source.purchases[step.id]])),
     visited: source.visited === true,
+    buns: source.buns === 'kitchen' || source.buns === 'veranda' ? source.buns : null,
   };
 }
 

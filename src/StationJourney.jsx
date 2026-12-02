@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Coins, KeyRound, Mail, Route, ScrollText, X } from 'lucide-react';
+import { ArrowLeft, Check, Coins, CookingPot, KeyRound, Mail, Route, ScrollText, X } from 'lucide-react';
 import { gardenBalance } from './gardenProgress.js';
 import { GRANDFATHER_LETTER, STATION_STEPS, VILLAGE_STEPS, stationHas, stationReady, villageStage } from './stationProgress.js';
 import villageArrival from './assets/station/village-arrival.webp';
 import villageHouse from './assets/station/village-house.webp';
 import villageMill from './assets/station/village-mill.webp';
 import villageRestored from './assets/station/village-restored.webp';
+import villageKitchen from './assets/station/village-kitchen.webp';
+import villageVeranda from './assets/station/village-veranda.webp';
+import cinnamonBuns from './assets/station/cinnamon-buns.webp';
 import { useVillageLight } from './villageLight.js';
 import './station-journey.css';
 
@@ -111,15 +114,55 @@ function Recipe({ onClose }) {
 
 const fireflies = [[58, 63], [61, 58], [65, 60], [68, 55], [72, 60], [76, 57], [59, 70], [67, 67]];
 
+function VillageBakery({ buns, onAction, onClose }) {
+  const [veranda, setVeranda] = useState(buns === 'veranda');
+  const [offer, setOffer] = useState(false);
+  const title = useRef(null);
+  useEffect(() => { title.current.focus(); }, [veranda]);
+  return <section className="village-arrival" aria-labelledby="bakery-title">
+    <div className="station-panel-heading">
+      <h2 id="bakery-title" ref={title} tabIndex={-1}>{veranda ? 'Веранда у озера' : 'Дедушкина кухня'}</h2>
+      <button type="button" className="ghost" onClick={onClose}><ArrowLeft size={16}/> К домику</button>
+    </div>
+    <div className={`village-scene village-bakery ${veranda ? 'village-bakery-veranda' : ''}`}>
+      <img className="village-landscape" src={veranda ? villageVeranda : villageKitchen}
+        alt={veranda ? 'Деревянная веранда с видом на озеро' : 'Кухня с каменной печью и льняной скатертью'}/>
+      {!veranda && buns === 'kitchen' && <button type="button" className="village-buns" aria-expanded={offer}
+        onClick={() => setOffer(!offer)}>
+        <img src={cinnamonBuns} alt="Свежие булочки с корицей"/>
+      </button>}
+      {veranda && buns === 'veranda' && <img className="village-buns" src={cinnamonBuns} alt="Корзинка с булочками на столе"/>}
+    </div>
+    <div className="village-bakery-actions">
+      {!veranda && !buns && <button type="button" className="primary" onClick={() => onAction({ type: 'bakeBuns' })}>
+        <CookingPot size={17}/> Испечь булочки
+      </button>}
+      {!veranda && buns === 'kitchen' && (offer
+        ? <button type="button" className="primary" onClick={() => {
+          onAction({ type: 'serveBuns' });
+          setVeranda(true);
+          setOffer(false);
+        }}>Отнести на веранду</button>
+        : <p role="status">Булочки готовы. Нажми на корзинку на столе.</p>)}
+      {!veranda && !offer && <button type="button" className="ghost" onClick={() => setVeranda(true)}>На веранду</button>}
+      {veranda && <>{buns === 'veranda' && <p role="status">Булочки на столе. Можно устроить чаепитие у озера.</p>}
+        <button type="button" className="ghost" onClick={() => setVeranda(false)}>На кухню</button></>}
+    </div>
+  </section>;
+}
+
 export function VillageArrival({ garden, onAction, onReturn }) {
   const light = useVillageLight();
   const [recipeOpen, setRecipeOpen] = useState(false);
+  const [bakeryOpen, setBakeryOpen] = useState(false);
   const stage = villageStage(garden.station);
   const hasPier = stationHas(garden.station, 'pier');
   const hasRecipe = stationHas(garden.station, 'mill');
   const [image, description] = villageScenes[stage];
   const next = VILLAGE_STEPS[stage];
   const missing = next ? Math.max(0, Math.ceil(next.cost - gardenBalance(garden))) : 0;
+  if (bakeryOpen && hasRecipe) return <VillageBakery buns={garden.station.buns}
+    onAction={onAction} onClose={() => setBakeryOpen(false)}/>;
   return <section className="village-arrival" aria-label="Дедушкин домик в деревне">
     <div className="station-panel-heading"><div><span className="garden-eyebrow">НОВАЯ ГЛАВА</span><h2>Домик у озера</h2><p>Вы с коржиком добрались. Вот он — дедушкин дом и старая мельница.</p></div><button type="button" className="ghost" onClick={onReturn}><Route size={16}/> Вернуться в сад</button></div>
     <div className="village-scene" data-light={light.period}
@@ -142,6 +185,11 @@ export function VillageArrival({ garden, onAction, onReturn }) {
       </button>}
     </div>
     {recipeOpen && <Recipe onClose={() => setRecipeOpen(false)}/>}
+    {hasRecipe && <div className="village-bakery-actions">
+      <button type="button" className="ghost" onClick={() => setBakeryOpen(true)}><CookingPot size={17}/>
+        {garden.station.buns === 'veranda' ? 'На веранду' : 'На кухню'}
+      </button>
+    </div>}
     <div className="village-welcome">
       <KeyRound size={25}/>
       <div aria-live="polite"><h3>{stage === 0 ? 'Ключ подошёл. Теперь ты дома.' : VILLAGE_STEPS[stage - 1].note}</h3>

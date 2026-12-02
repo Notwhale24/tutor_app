@@ -114,6 +114,14 @@ export function updateStation(garden, action) {
       if (!stationReady(station) || station.visited) return garden;
       next = { ...station, visited: true };
       break;
+    case 'bakeBuns':
+      if (!station.visited || !stationHas(station, 'mill') || station.buns) return garden;
+      next = { ...station, buns: 'kitchen' };
+      break;
+    case 'serveBuns':
+      if (!station.visited || !stationHas(station, 'mill') || station.buns !== 'kitchen') return garden;
+      next = { ...station, buns: 'veranda' };
+      break;
     default: return garden;
   }
   return { ...garden, station: next };

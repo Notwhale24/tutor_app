@@ -87,3 +87,25 @@ test('village repairs require arrival and preserve the original garden and balan
   assert.deepEqual(garden.owned, ['flowers']);
   assert.equal(garden.station.name, 'Ромашково');
 });
+
+test('buns are free, unlock with the mill and keep their location after a save', () => {
+  let garden = opened();
+  for (const step of STATION_STEPS) garden = act(garden, 'buy', { id: step.id });
+  garden = act(garden, 'visit');
+  assert.equal(act(garden, 'bakeBuns'), garden);
+  garden = act(garden, 'name', { name: 'Ромашково' });
+  garden = act(garden, 'visit');
+  assert.equal(act(garden, 'bakeBuns'), garden);
+  for (const id of ['cottage', 'mill']) garden = act(garden, 'buyVillage', { id });
+  const balance = gardenBalance(garden);
+  assert.equal(act(garden, 'serveBuns'), garden);
+  garden = act(garden, 'bakeBuns');
+  assert.equal(gardenBalance(garden), balance);
+  assert.equal(act(garden, 'bakeBuns'), garden);
+  garden = initializeGarden(JSON.parse(JSON.stringify(garden)), []);
+  assert.equal(garden.station.buns, 'kitchen');
+  garden = act(garden, 'serveBuns');
+  assert.equal(gardenBalance(garden), balance);
+  assert.equal(act(garden, 'serveBuns'), garden);
+  assert.equal(initializeGarden(JSON.parse(JSON.stringify(garden)), []).station.buns, 'veranda');
+});
