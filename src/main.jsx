@@ -514,9 +514,6 @@ function Stat({ icon: Icon, label, value, hint }) {
 }
 
 function Dashboard({ students, lessons, homework, payments, studentMap, onLessonUpdate, onAddLesson, onHomework, onStudent, garden, onGardenBuy, onGardenToggle, gardenCloudEnabled, gardenSaveError, onStationAction, onJourneyOverlayChange }) {
-  const [startInVillage] = useState(() => stationReady(garden.station));
-  const gardenView = <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle} cloudEnabled={gardenCloudEnabled} saveError={gardenSaveError}
-    onStationAction={onStationAction} onJourneyOverlayChange={onJourneyOverlayChange} startInVillage={startInVillage}/>;
   const dailyMessages = useDailyMessages();
   const currentDate = new Date();
   const days = [
@@ -529,7 +526,6 @@ function Dashboard({ students, lessons, homework, payments, studentMap, onLesson
   const weekUnpaid = payments.filter(p => { const d = new Date(p.date + 'T00:00:00'); return p.status === 'unpaid' && d >= weekStart && d < weekEnd; }).reduce((sum, p) => sum + Number(p.amount), 0);
 
   return <div className="page-grid dashboard">
-    {startInVillage && gardenView}
     <section className="welcome-garden" aria-label="Добро пожаловать в уютный кабинет">
       <div className="welcome-copy"><span className="welcome-eyebrow">ВАШ МАЛЕНЬКИЙ МИР БОЛЬШИХ УСПЕХОВ</span><h2>{dailyMessages.bannerTitle}</h2><p>{dailyMessages.bannerSubtitle}</p><span className="welcome-sprout" aria-hidden="true">❧</span></div>
       <CozyArt scene="farm" />
@@ -553,7 +549,8 @@ function Dashboard({ students, lessons, homework, payments, studentMap, onLesson
           </section>;
         })}
       </div>
-      {!startInVillage && gardenView}
+      <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle} cloudEnabled={gardenCloudEnabled} saveError={gardenSaveError}
+        onStationAction={onStationAction} onJourneyOverlayChange={onJourneyOverlayChange} startInVillage={stationReady(garden.station)}/>
       <div className="dashboard-side">
       <section className="card section-card garden-homework">
         <CozyArt scene="krosh" />
