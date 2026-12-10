@@ -16,6 +16,7 @@ import { initializeGarden, rewardLessons, buyDecoration, completesDay, updateSta
 import useDailyMessages from './useDailyMessages';
 import { supabase } from './supabaseClient';
 import SchedulePage from './SchedulePage';
+import { stationReady } from './stationProgress.js';
 import './student-grades.css';
 
 const today = new Date();
@@ -513,6 +514,9 @@ function Stat({ icon: Icon, label, value, hint }) {
 }
 
 function Dashboard({ students, lessons, homework, payments, studentMap, onLessonUpdate, onAddLesson, onHomework, onStudent, garden, onGardenBuy, onGardenToggle, gardenCloudEnabled, gardenSaveError, onStationAction, onJourneyOverlayChange }) {
+  const [startInVillage] = useState(() => stationReady(garden.station));
+  const gardenView = <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle} cloudEnabled={gardenCloudEnabled} saveError={gardenSaveError}
+    onStationAction={onStationAction} onJourneyOverlayChange={onJourneyOverlayChange} startInVillage={startInVillage}/>;
   const dailyMessages = useDailyMessages();
   const currentDate = new Date();
   const days = [
@@ -525,6 +529,7 @@ function Dashboard({ students, lessons, homework, payments, studentMap, onLesson
   const weekUnpaid = payments.filter(p => { const d = new Date(p.date + 'T00:00:00'); return p.status === 'unpaid' && d >= weekStart && d < weekEnd; }).reduce((sum, p) => sum + Number(p.amount), 0);
 
   return <div className="page-grid dashboard">
+    {startInVillage && gardenView}
     <section className="welcome-garden" aria-label="Добро пожаловать в уютный кабинет">
       <div className="welcome-copy"><span className="welcome-eyebrow">ВАШ МАЛЕНЬКИЙ МИР БОЛЬШИХ УСПЕХОВ</span><h2>{dailyMessages.bannerTitle}</h2><p>{dailyMessages.bannerSubtitle}</p><span className="welcome-sprout" aria-hidden="true">❧</span></div>
       <CozyArt scene="farm" />
@@ -548,7 +553,7 @@ function Dashboard({ students, lessons, homework, payments, studentMap, onLesson
           </section>;
         })}
       </div>
-      <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle} cloudEnabled={gardenCloudEnabled} saveError={gardenSaveError} onStationAction={onStationAction} onJourneyOverlayChange={onJourneyOverlayChange} />
+      {!startInVillage && gardenView}
       <div className="dashboard-side">
       <section className="card section-card garden-homework">
         <CozyArt scene="krosh" />
@@ -614,15 +619,18 @@ function StudentsPage({ students, lessons, homework, payments, studentMap, selec
     <section className="card table-card student-grades" aria-label="Ученики по классам">
       {filtered.length ? <table>
         <thead><tr>{grades.map(([grade]) => <th key={grade} scope="col">{grade ? (/^\d+$/.test(grade) ? `${grade} класс` : grade) : 'Без класса'}</th>)}</tr></thead>
-        <tbody><tr>{grades.map(([grade, group]) => <td key={grade}>{group.map(student => (
+        <tbody><tr>{grades.map(([grade, group]) => <td key={grade}><div className="student-grade-column">{group.map(student => (
           <button type="button" className="student-grade-entry" key={student.id} onClick={() => setSelectedStudent(student.id)}>
-            <span className="user-cell"><span className="avatar">{initials(student.name)}</span><b>{student.name}</b></span>
-            <span className="student-grade-prices">
-              <span><small>{student.subject}</small>{formatMoney(student.price)}</span>
-              {student.secondSubject && <span><small>{student.secondSubject}</small>{formatMoney(student.priceSecond)}</span>}
+            <span className="avatar" aria-hidden="true">{initials(student.name)}</span>
+            <span className="student-grade-details">
+              <b>{student.name}</b>
+              <span className="student-grade-prices">
+                <span>{formatMoney(student.price)}{student.subject && <small>{student.subject}</small>}</span>
+                {student.secondSubject && <span>{formatMoney(student.priceSecond)}<small>{student.secondSubject}</small></span>}
+              </span>
             </span>
           </button>
-        ))}</td>)}</tr></tbody>
+        ))}</div></td>)}</tr></tbody>
       </table> : <Empty text="Ничего не найдено" />}
     </section>
   </div>;

@@ -1,14 +1,37 @@
-.lesson-schedule{gap:14px}
+.lesson-schedule{gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .lesson-schedule .schedule-toolbar{grid-template-columns:auto 1fr auto;gap:14px}
 .schedule-add-actions{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap}
 .schedule-add-actions button{white-space:nowrap}
-.schedule-week-label{font-size:12px;color:#7e886f}
-.lesson-schedule .week-grid{min-height:360px;align-items:stretch;padding-bottom:16px;grid-template-columns:repeat(7,minmax(130px,1fr));overflow-x:auto}
-.lesson-schedule .day-column{min-width:0}
-.lesson-schedule .day-head{margin-bottom:12px}
-.lesson-card-open>svg{color:#81966c;margin-bottom:7px}
-.lesson-schedule .schedule-status{font-size:10px;padding:7px 5px}
-.day-empty-note{display:block;text-align:center;font-size:10px;color:#abb09e;padding:9px 3px}
-.lesson-card-open{display:block;width:100%;min-width:0;border:0;padding:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.schedule-week-label{margin:0;color:#526246;font-size:14px;font-weight:650}
+.schedule-scroll{isolation:isolate;overflow:auto;max-height:min(78dvh,850px);border:1px solid #e0dfd0;border-radius:16px;background:#fffefa}
+.schedule-timeline{--axis-width:62px;--day-width:116px;display:grid;min-width:calc(var(--axis-width) + 7 * var(--day-width));grid-template-columns:var(--axis-width) repeat(7,minmax(var(--day-width),1fr))}
+.schedule-time-axis{position:sticky;left:0;z-index:4;background:#fbfaf1;border-right:1px solid #e5e3d6}
+.timeline-day{min-width:0;border-right:1px solid #e5e3d6}
+.timeline-day:last-child{border-right:0}
+.timeline-day-head{position:sticky;z-index:3;top:0;display:grid;align-content:center;justify-items:center;gap:4px;height:65px;background:#fbfaf1;border-bottom:1px solid #e5e3d6;color:#67755c;font-size:11px;font-weight:650}
+.timeline-day-head span{text-transform:uppercase}
+.timeline-day-head strong{display:grid;place-items:center;min-width:27px;height:27px;font-size:16px;line-height:1;color:#405338;border-radius:50%}
+.timeline-today .timeline-day-head{background:#edf1e2}
+.timeline-today .timeline-day-head strong{background:#637a50;color:#fff}
+.timeline-hour,.timeline-end{height:var(--hour-height);padding:4px 8px;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:#68725e}
+.timeline-end{height:22px}
+.timeline-track{position:relative;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--hour-height)/2 - 1px),#f0eee3 calc(var(--hour-height)/2 - 1px) calc(var(--hour-height)/2),transparent calc(var(--hour-height)/2) calc(var(--hour-height) - 1px),#e5e3d6 calc(var(--hour-height) - 1px) var(--hour-height))}
+.timeline-weekend,.timeline-weekend .timeline-day-head{background-color:#f7f5eb}
+.timeline-today{background-color:#f7f9ef}
+.timeline-lesson{position:absolute;left:calc(var(--lane)*100%/var(--lanes) + 2px);width:calc(100%/var(--lanes) - 4px);display:flex;align-items:flex-start;overflow:hidden;border:1px solid var(--lesson-border);border-left:3px solid var(--lesson-accent);border-radius:8px;background:var(--lesson-fill);color:#384633}
+.timeline-lesson-planned{--lesson-accent:#a67d32;--lesson-border:#ead7a4;--lesson-fill:#faf1d8}
+.timeline-lesson-completed{--lesson-accent:#678850;--lesson-border:#d2e3c9;--lesson-fill:#e9f2e3}
+.timeline-lesson-cancelled{--lesson-accent:#ae6b59;--lesson-border:#efd4cc;--lesson-fill:#fcf0ea}
+.timeline-lesson-open{flex:1;align-self:stretch;min-width:0;padding:3px 1px 3px 5px;overflow:hidden;border:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.timeline-lesson-open b,.timeline-lesson-open small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.28}
+.timeline-lesson-open b{font-size:12px}
+.timeline-lesson-open small{font-size:10px;color:#596650;font-variant-numeric:tabular-nums}
+.timeline-status{position:relative;display:grid;place-items:center;width:22px;height:23px;flex-shrink:0;cursor:pointer}
+.timeline-status span{width:7px;height:7px;border-radius:50%;background:var(--lesson-accent)}
+.timeline-status select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.timeline-status:focus-within,.timeline-lesson-open:focus-visible{outline:2px solid #435c36;outline-offset:-2px}
+.timeline-legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:11px;color:#596650}
+.timeline-legend span{display:inline-flex;align-items:center;gap:5px}
+.timeline-legend i{width:7px;height:7px;border-radius:50%;background:var(--lesson-accent)}
 @media(max-width:1150px){.lesson-schedule .schedule-toolbar{grid-template-columns:1fr auto}.lesson-schedule .week-controls{grid-column:1/-1;grid-row:2;justify-content:center}.schedule-add-actions{grid-column:2;grid-row:1}}
-@media(max-width:760px){.lesson-schedule .schedule-toolbar{grid-template-columns:1fr}.schedule-add-actions{grid-column:1;grid-row:2;justify-content:stretch}.schedule-add-actions button{flex:1}.lesson-schedule .week-controls{grid-row:3}.lesson-schedule .week-grid{grid-template-columns:repeat(7,minmax(160px,1fr))}}
+@media(max-width:760px){.lesson-schedule .schedule-toolbar{grid-template-columns:1fr}.schedule-add-actions{grid-column:1;grid-row:2;justify-content:stretch}.schedule-add-actions button{flex:1}.lesson-schedule .week-controls{grid-row:3;grid-template-columns:44px minmax(0,1fr) 44px}.schedule-timeline{--axis-width:52px;--day-width:134px}}

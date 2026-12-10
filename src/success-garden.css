@@ -10,4 +10,5 @@
 .garden-painted>svg{aspect-ratio:1760/896;pointer-events:none}
 .garden-item-art{display:block;width:100px;height:80px;object-fit:contain}
 .garden-stage{z-index:1}
+.village-garden-actions{margin-left:auto}
 @media(max-width:760px){.garden-landscape>svg{min-height:0}.garden-landscape{border-radius:16px;overflow:hidden}}

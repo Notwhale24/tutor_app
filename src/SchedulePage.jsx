@@ -1,19 +1,65 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, GraduationCap, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import './schedule.css';
 
 const dateKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const addDays = (value, amount) => { const next = new Date(value); next.setDate(next.getDate() + amount); return next; };
 const startOfWeek = value => { const day = new Date(value); day.setHours(0, 0, 0, 0); return addDays(day, day.getDay() === 0 ? -6 : 1 - day.getDay()); };
 const monthKey = day => dateKey(day).slice(0, 7);
-const endTime = (time, duration) => { const minutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) + Number(duration); return `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`; };
+const minutesOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const clockLabel = minutes => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const hourHeight = 68;
+const statuses = [
+  ['planned', 'Запланирован'],
+  ['completed', 'Проведён'],
+  ['cancelled', 'Отменён'],
+];
+
+function arrangeLessons(items) {
+  const groups = [];
+  let group = { items: [], laneEnds: [], end: -1 };
+  for (const item of items.sort((a, b) => a.start - b.start || b.end - a.end)) {
+    if (item.start >= group.end) {
+      group = { items: [], laneEnds: [], end: -1 };
+      groups.push(group);
+    }
+    const freeLane = group.laneEnds.findIndex(end => end <= item.start);
+    const lane = freeLane < 0 ? group.laneEnds.length : freeLane;
+    group.laneEnds[lane] = item.end;
+    group.end = Math.max(group.end, item.end);
+    group.items.push({ ...item, lane });
+  }
+  return groups.flatMap(({ items: groupItems, laneEnds }) => groupItems.map(item => ({ ...item, lanes: laneEnds.length })));
+}
 
 export default function SchedulePage({ students, lessons, studentMap, onAdd, onUpdate, onEdit }) {
   const [week, setWeek] = useState(() => startOfWeek(new Date()));
   const [monthValue, setMonthValue] = useState(() => monthKey(new Date()));
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i)), today = dateKey(new Date());
   const shift = amount => { const next = addDays(week, amount); setWeek(next); setMonthValue(monthKey(next)); };
-  const durationFor = lesson => lesson.duration || studentMap[String(lesson.studentId)]?.duration || 60;
+  const dates = days.map(dateKey);
+  const previousDate = dateKey(addDays(week, -1));
+  const dayItems = new Map(dates.map(date => [date, []]));
+  for (const lesson of lessons) {
+    if (!dayItems.has(lesson.date) && lesson.date !== previousDate) continue;
+    const student = studentMap[String(lesson.studentId)];
+    const start = minutesOf(lesson.time);
+    if (!Number.isFinite(start) || start < 0 || start >= 1440) continue;
+    const secondSubject = student?.secondSubject && student.secondSubject === lesson.subject;
+    const duration = Math.max(1, Number(lesson.duration || (secondSubject ? student.durationSecond : student?.duration)) || 60);
+    const end = start + duration;
+    const timeLabel = `${lesson.time} – ${clockLabel(end % 1440)}`;
+    dayItems.get(lesson.date)?.push({ lesson, student, start, end: Math.min(end, 1440), timeLabel });
+    if (end > 1440) {
+      const nextDate = dateKey(addDays(new Date(`${lesson.date}T12:00:00`), 1));
+      dayItems.get(nextDate)?.push({ lesson, student, start: 0, end: Math.min(end - 1440, 1440), timeLabel });
+    }
+  }
+  const entries = [...dayItems.values()].flat();
+  const firstHour = Math.floor(Math.min(9 * 60, ...entries.map(item => item.start)) / 60);
+  const lastHour = Math.ceil(Math.max(21 * 60, ...entries.map(item => item.end)) / 60);
+  const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i);
+  const offset = minutes => (minutes - firstHour * 60) * hourHeight / 60;
   const weekLabel = `${week.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} — ${days[6].toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}`;
   return <div className="page-grid lesson-schedule">
     <div className="schedule-toolbar">
@@ -23,14 +69,49 @@ export default function SchedulePage({ students, lessons, studentMap, onAdd, onU
     </div>
     <p className="schedule-week-label">{weekLabel}</p>
     {!students.length && <p className="schedule-week-label">Чтобы добавлять уроки, сначала добавь ученика.</p>}
-    <div className="week-grid">{days.map(day => {
+    <div className="schedule-scroll" tabIndex={0} role="region" aria-label="Расписание на неделю по времени">
+      <div className="schedule-timeline" style={{ '--hour-height': `${hourHeight}px` }}>
+        <div className="schedule-time-axis">
+          <div className="timeline-day-head">Время</div>
+          {hours.map(hour => <div className="timeline-hour" key={hour}>{clockLabel(hour * 60)}</div>)}
+          <div className="timeline-end">{clockLabel(lastHour * 60)}</div>
+        </div>
+        {days.map(day => {
       const date = dateKey(day), weekend = day.getDay() === 0 || day.getDay() === 6;
-      const items = lessons.filter(lesson => lesson.date === date).sort((a, b) => a.time.localeCompare(b.time) || String(a.id).localeCompare(String(b.id)));
-      return <div className={`day-column ${weekend ? 'weekend' : ''}`} key={date}>
-        <div className={`day-head ${date === today ? 'today' : ''}`}><b>{day.toLocaleDateString('ru-RU', { weekday: 'short' })}</b><strong>{day.getDate()}</strong><small>{day.toLocaleDateString('ru-RU', { month: 'long' })}</small></div>
-          {items.map(value => <article className="schedule-card" key={`lesson-${value.id}`}><button type="button" className="lesson-card-open" onClick={() => onEdit(value)} aria-label={`Изменить урок: ${studentMap[String(value.studentId)]?.name || 'Удалённый ученик'}`}><GraduationCap size={17}/><div className="schedule-time">{value.time} – {endTime(value.time, durationFor(value))}</div><b>{studentMap[String(value.studentId)]?.name || 'Удалённый ученик'}</b><small className="schedule-subject">{value.subject || studentMap[String(value.studentId)]?.subject || '—'}</small><span>{value.topic || 'Тема не указана'}</span></button><select aria-label={`Статус урока ${value.time}`} className={`schedule-status status-${value.status}`} value={value.status} onChange={e => onUpdate(value.id, { status: e.target.value })}><option value="planned">Запланирован</option><option value="completed">Проведён</option><option value="cancelled">Отменён</option></select></article>)}
-        {!items.length && <span className="day-empty-note">Нет уроков</span>}
-      </div>;
-    })}</div>
+      const items = arrangeLessons(dayItems.get(date));
+      return <section className={`timeline-day ${weekend ? 'timeline-weekend' : ''} ${date === today ? 'timeline-today' : ''}`} key={date}
+        aria-label={day.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}>
+        <div className="timeline-day-head"><span>{day.toLocaleDateString('ru-RU', { weekday: 'short' })}</span><strong>{day.getDate()}</strong></div>
+        <div className="timeline-track" style={{ height: hours.length * hourHeight }}>
+          {items.map(({ lesson, student, start, end, timeLabel, lane, lanes }) => {
+            const name = student?.name || 'Удалённый ученик';
+            const subject = lesson.subject || student?.subject || '';
+            const statusName = statuses.find(([status]) => status === lesson.status)?.[1];
+            return <article className={`timeline-lesson timeline-lesson-${lesson.status}`} key={lesson.id}
+              style={{ top: offset(start), height: offset(end) - offset(start), '--lane': lane, '--lanes': lanes }}>
+              <button type="button" className="timeline-lesson-open" onClick={() => onEdit(lesson)}
+                aria-label={`Изменить урок: ${name}, ${timeLabel}`}
+                title={[name, timeLabel, subject, lesson.topic].filter(Boolean).join(' · ')}>
+                <b>{name}</b>
+                <small>{timeLabel}</small>
+                <small>{subject}</small>
+              </button>
+              <label className="timeline-status" title={statusName}>
+                <span aria-hidden="true"/>
+                <select aria-label={`Статус урока: ${name}, ${lesson.time}`} value={lesson.status}
+                  onChange={e => onUpdate(lesson.id, { status: e.target.value })}>
+                  {statuses.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                </select>
+              </label>
+            </article>;
+          })}
+        </div>
+      </section>;
+        })}
+      </div>
+    </div>
+    <div className="timeline-legend" aria-label="Статусы уроков">
+      {statuses.map(([value, label]) => <span className={`timeline-lesson-${value}`} key={value}><i aria-hidden="true"/>{label}</span>)}
+    </div>
   </div>;
 }
