@@ -1,3 +1,5 @@
+import { CHIMNEY_STEP, COTTAGE_STEPS } from './cottageProgress.js';
+
 export const STATION_STEPS = [
   { id: 'roof', name: 'Крыша', action: 'Починить крышу', cost: 90, description: 'Новая черепица и крепкий навес над платформой.' },
   { id: 'walls', name: 'Стены', action: 'Восстановить стены', cost: 65, requires: 'roof', description: 'Тёплые стены, зелёные ставни и цветы у окна.' },
@@ -30,7 +32,7 @@ export function normalizeStation(value) {
     delivered: source.delivered === true,
     read: source.read === true,
     name: typeof source.name === 'string' ? source.name.trim().slice(0, 32) : '',
-    purchases: Object.fromEntries([...STATION_STEPS, ...VILLAGE_STEPS].filter(step => Number.isFinite(source.purchases?.[step.id]) && source.purchases[step.id] >= 0)
+    purchases: Object.fromEntries([...STATION_STEPS, ...VILLAGE_STEPS, ...COTTAGE_STEPS, CHIMNEY_STEP].filter(step => Number.isFinite(source.purchases?.[step.id]) && source.purchases[step.id] >= 0)
       .map(step => [step.id, source.purchases[step.id]])),
     visited: source.visited === true,
     buns: source.buns === 'kitchen' || source.buns === 'veranda' ? source.buns : null,

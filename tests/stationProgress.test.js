@@ -2,10 +2,62 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeGarden, gardenBalance, updateStation, buyDecoration, rewardLessons } from '../src/gardenProgress.js';
 import { STATION_STEPS, VILLAGE_STEPS, stationReady, GRANDFATHER_LETTER, stationArtworkStage, villageStage } from '../src/stationProgress.js';
+import { CHIMNEY_STEP, COTTAGE_STEPS, cottageStage } from '../src/cottageProgress.js';
 
 const saved = () => initializeGarden({ version: 2, rewarded: ['old'], rewards: { old: 1000 }, owned: ['flowers'], plantedAt: { flowers: 1 }, celebrated: ['2026-11-23'] }, []);
 const act = (g, type, extra = {}) => updateStation(g, { type, ...extra });
 const opened = () => act(act(saved(), 'deliver'), 'read');
+
+test('a village saved before the pier keeps its 40 coins, existing purchases and buns', () => {
+  const purchases = { roof: 90, walls: 65, sign: 35, railway: 110, cottage: 140, mill: 180 };
+  const garden = initializeGarden({
+    version: 2, rewarded: ['old'], rewards: { old: 690 }, owned: ['flowers'],
+    station: { read: true, visited: true, name: 'Ромашково', purchases, buns: 'veranda' },
+  }, []);
+  assert.equal(gardenBalance(garden), 40);
+  assert.deepEqual(garden.station.purchases, purchases);
+  assert.equal(garden.station.buns, 'veranda');
+  assert.equal(villageStage(garden.station), 2);
+  assert.equal(act(garden, 'buyVillage', { id: 'pier' }), garden);
+  assert.equal(act(garden, 'repairRoom', { id: COTTAGE_STEPS[0].id }), garden);
+});
+
+test('cottage repairs unlock after the pier, save every step and charge each purchase once', () => {
+  let garden = opened();
+  garden = { ...garden, rewards: { old: 1450 } };
+  for (const step of STATION_STEPS) garden = act(garden, 'buy', { id: step.id });
+  garden = act(garden, 'name', { name: 'Ромашково' });
+  garden = act(garden, 'visit');
+  for (const step of VILLAGE_STEPS) {
+    assert.equal(act(garden, 'repairRoom', { id: COTTAGE_STEPS[0].id }), garden);
+    garden = act(garden, 'buyVillage', { id: step.id });
+  }
+  assert.equal(act(garden, 'repairRoom', { id: COTTAGE_STEPS[3].id }), garden);
+  const startingBalance = gardenBalance(garden);
+  const poorGarden = { ...garden, rewards: { old: 819 } };
+  assert.equal(act(poorGarden, 'repairRoom', { id: COTTAGE_STEPS[0].id }), poorGarden);
+  garden = act(garden, 'bakeBuns');
+  garden = act(garden, 'serveBuns');
+  for (const [index, step] of COTTAGE_STEPS.entries()) {
+    assert.equal(act(garden, 'cleanChimney'), garden);
+    const balance = gardenBalance(garden);
+    garden = act(garden, 'repairRoom', { id: step.id });
+    assert.equal(gardenBalance(garden), balance - step.cost);
+    assert.equal(act(garden, 'repairRoom', { id: step.id }), garden);
+    garden = initializeGarden(JSON.parse(JSON.stringify(garden)), []);
+    assert.equal(cottageStage(garden.station), Math.floor((index + 1) / 3));
+  }
+  assert.equal(gardenBalance(garden), startingBalance - 500);
+  const nearlyBroke = { ...garden, rewards: { old: 1359 } };
+  assert.equal(act(nearlyBroke, 'cleanChimney'), nearlyBroke);
+  garden = act(garden, 'cleanChimney');
+  assert.equal(gardenBalance(garden), startingBalance - 580);
+  assert.equal(act(garden, 'cleanChimney'), garden);
+  garden = initializeGarden(JSON.parse(JSON.stringify(garden)), []);
+  assert.equal(garden.station.purchases[CHIMNEY_STEP.id], CHIMNEY_STEP.cost);
+  assert.equal(garden.station.buns, 'veranda');
+  assert.equal(villageStage(garden.station), 3);
+});
 
 test('old save preserves money, purchases, growth and celebrations while station starts empty', () => {
   const garden = saved();

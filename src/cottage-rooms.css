@@ -1,0 +1,36 @@
+.cottage-room-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.cottage-room-nav .ghost{min-height:44px;padding:8px 4px;font-size:13px}
+.cottage-room-nav .ghost[aria-pressed=true]{background:#e8efdf;border-color:#bbc9ac;color:#405636;font-weight:650}
+.cottage-repairs{margin-top:14px;padding:16px 18px;border:1px solid #e8e4d3;border-radius:15px;background:#faf8ef}
+.cottage-repair-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cottage-repair-heading h3{margin:0;color:#435635;font-size:16px}
+.cottage-repair-heading span,.cottage-repairs small{color:#647552;font-size:12px}
+.cottage-repairs ol{list-style:none;padding:0;margin:8px 0 0}
+.cottage-repairs li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:5px 0;border-top:1px solid #e8e4d3;font-size:13px}
+.cottage-repairs li[data-completed=true]{color:#5d7351}
+.cottage-repairs .ghost{min-height:36px;font-size:12px;flex-shrink:0}
+.cottage-repairs .ghost:disabled{opacity:.55;cursor:default}
+.cottage-repairs p{margin-top:7px;color:#687557}
+.cottage-yard-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cottage-yard-actions .ghost:disabled{opacity:.55;cursor:default}
+.cottage-chimney-background{position:absolute;inset:0;mask-image:radial-gradient(ellipse 4.5% 10.5% at 20.3% 11%,#000 85%,transparent)}
+.cottage-chimney-smoke{position:absolute;z-index:1;left:18.9%;top:18.3%;width:11%;height:17%;transform:translateY(-100%);pointer-events:none}
+.cottage-chimney-smoke i{position:absolute;left:0;bottom:0;width:36%;aspect-ratio:1.55;border-radius:50%;
+  background:radial-gradient(ellipse,#f4f2dfbb 6%,#e6e5d58c 32%,#c7c7bc30 62%,transparent 73%);
+  animation:chimney-drift 6s linear infinite}
+.cottage-chimney-smoke i:nth-child(2){animation-delay:-1.5s}
+.cottage-chimney-smoke i:nth-child(3){animation-delay:-3s}
+.cottage-chimney-smoke i:nth-child(4){animation-delay:-4.5s}
+.village-scene[data-light=night] .cottage-chimney-smoke{opacity:.62}
+@keyframes chimney-drift{
+  0%{opacity:0;transform:translate(-50%,20%) scale(.48)}
+  16%{opacity:.93}
+  58%{opacity:.62;transform:translate(24%,-148%) scale(1.05)}
+  100%{opacity:0;transform:translate(150%,-252%) scale(1.58)}
+}
+@media(prefers-reduced-motion:reduce){.cottage-chimney-smoke i{animation-play-state:paused}}
+@media(max-width:600px){
+  .cottage-repairs{padding:12px}
+  .cottage-apply-label{display:none}
+  .cottage-room-nav .ghost{font-size:12px}
+}

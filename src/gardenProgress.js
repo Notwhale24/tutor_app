@@ -1,4 +1,5 @@
 import { normalizeStation, stationSpent, stationHas, stationReady, STATION_STEPS, VILLAGE_STEPS } from './stationProgress.js';
+import { CHIMNEY_STEP, COTTAGE_ROOMS, COTTAGE_STEPS, cottageStage } from './cottageProgress.js';
 
 export function lessonCoins(minutes = 60) {
   const duration = Number(minutes);
@@ -102,10 +103,12 @@ export function updateStation(garden, action) {
       break;
     }
     case 'buyVillage':
+    case 'repairRoom':
     case 'buy': {
-      const steps = action.type === 'buyVillage' ? VILLAGE_STEPS : STATION_STEPS;
+      const steps = action.type === 'repairRoom' ? COTTAGE_STEPS : action.type === 'buyVillage' ? VILLAGE_STEPS : STATION_STEPS;
       const step = steps.find(item => item.id === action.id);
-      if (!station.read || (action.type === 'buyVillage' && (!stationReady(station) || !station.visited)) ||
+      if (!station.read || (action.type !== 'buy' && (!stationReady(station) || !station.visited)) ||
+          (action.type === 'repairRoom' && !stationHas(station, 'pier')) ||
           !step || stationHas(station, step.id) || (step.requires && !stationHas(station, step.requires)) || gardenBalance(garden) < step.cost) return garden;
       next = { ...station, purchases: { ...station.purchases, [step.id]: step.cost } };
       break;
@@ -113,6 +116,11 @@ export function updateStation(garden, action) {
     case 'visit':
       if (!stationReady(station) || station.visited) return garden;
       next = { ...station, visited: true };
+      break;
+    case 'cleanChimney':
+      if (!station.visited || !stationHas(station, 'pier') || cottageStage(station) !== COTTAGE_ROOMS.length ||
+          stationHas(station, CHIMNEY_STEP.id) || gardenBalance(garden) < CHIMNEY_STEP.cost) return garden;
+      next = { ...station, purchases: { ...station.purchases, [CHIMNEY_STEP.id]: CHIMNEY_STEP.cost } };
       break;
     case 'bakeBuns':
       if (!station.visited || !stationHas(station, 'mill') || station.buns) return garden;

@@ -10,6 +10,8 @@ import villageKitchen from './assets/station/village-kitchen.webp';
 import villageVeranda from './assets/station/village-veranda.webp';
 import cinnamonBuns from './assets/station/cinnamon-buns.webp';
 import { useVillageLight } from './villageLight.js';
+import { CHIMNEY_STEP, COTTAGE_ROOMS, cottageStage } from './cottageProgress.js';
+import CottageRoom, { facadeArt } from './CottageRooms.jsx';
 import './station-journey.css';
 
 function Letter({ onClose, onContinue }) {
@@ -114,8 +116,9 @@ function Recipe({ onClose }) {
 
 const fireflies = [[58, 63], [61, 58], [65, 60], [68, 55], [72, 60], [76, 57], [59, 70], [67, 67]];
 
-function VillageBakery({ initialRoom, buns, light, onAction, onClose }) {
-  const [veranda, setVeranda] = useState(initialRoom === 'veranda');
+function VillageBakery({ view, station, light, onAction, onRoom, onClose }) {
+  const veranda = view === 'veranda';
+  const buns = station.buns;
   const [offer, setOffer] = useState(false);
   const title = useRef(null);
   useEffect(() => { title.current.focus(); }, [veranda]);
@@ -144,13 +147,13 @@ function VillageBakery({ initialRoom, buns, light, onAction, onClose }) {
       {!veranda && buns === 'kitchen' && (offer
         ? <button type="button" className="primary" onClick={() => {
           onAction({ type: 'serveBuns' });
-          setVeranda(true);
+          onRoom('veranda');
           setOffer(false);
         }}>Отнести на веранду</button>
         : <p role="status">Булочки готовы. Нажми на корзинку на столе.</p>)}
-      {!veranda && !offer && <button type="button" className="ghost" onClick={() => setVeranda(true)}>На веранду</button>}
+      {!veranda && !offer && <button type="button" className="ghost" onClick={() => onRoom('veranda')}>На веранду</button>}
       {veranda && <>{buns === 'veranda' && <p role="status">Булочки на столе. Можно устроить чаепитие у озера.</p>}
-        <button type="button" className="ghost" onClick={() => setVeranda(false)}>На кухню</button></>}
+        <button type="button" className="ghost" onClick={() => onRoom('kitchen')}>На кухню</button></>}
     </div>
   </section>;
 }
@@ -158,20 +161,30 @@ function VillageBakery({ initialRoom, buns, light, onAction, onClose }) {
 export function VillageArrival({ garden, onAction, onReturn }) {
   const light = useVillageLight();
   const [recipeOpen, setRecipeOpen] = useState(false);
-  const [bakeryRoom, setBakeryRoom] = useState(null);
-  const stage = villageStage(garden.station);
-  const hasPier = stationHas(garden.station, 'pier');
-  const hasRecipe = stationHas(garden.station, 'mill');
+  const [room, setRoom] = useState(null);
+  const { station } = garden;
+  const stage = villageStage(station);
+  const hasPier = stationHas(station, 'pier');
+  const hasRecipe = stationHas(station, 'mill');
+  const facadeStage = hasPier ? cottageStage(station) : 0;
+  const roomsFinished = facadeStage === COTTAGE_ROOMS.length;
+  const chimneyClean = roomsFinished && stationHas(station, CHIMNEY_STEP.id);
+  const balance = gardenBalance(garden);
   const [image, description] = villageScenes[stage];
   const next = VILLAGE_STEPS[stage];
-  const missing = next ? Math.max(0, Math.ceil(next.cost - gardenBalance(garden))) : 0;
-  if (bakeryRoom && hasRecipe) return <VillageBakery initialRoom={bakeryRoom} buns={garden.station.buns} light={light}
-    onAction={onAction} onClose={() => setBakeryRoom(null)}/>;
+  const missing = next ? Math.max(0, Math.ceil(next.cost - balance)) : 0;
+  if ((room === 'kitchen' || room === 'veranda') && hasRecipe) return <VillageBakery key={room} view={room}
+    station={station} light={light} onRoom={setRoom} onAction={onAction} onClose={() => setRoom(null)}/>;
+  const selectedRoom = hasPier && COTTAGE_ROOMS.find(item => item.id === room);
+  if (selectedRoom) return <CottageRoom room={selectedRoom} station={station} balance={balance}
+    onAction={onAction} onRoom={setRoom} onClose={() => setRoom(null)}/>;
   return <section className="village-arrival" aria-label="Дедушкин домик в деревне">
     <div className="station-panel-heading"><div><span className="garden-eyebrow">НОВАЯ ГЛАВА</span><h2>Домик у озера</h2><p>Вы с коржиком добрались. Вот он — дедушкин дом и старая мельница.</p></div><button type="button" className="ghost" onClick={onReturn}><Route size={16}/> Вернуться в сад</button></div>
     <div className="village-scene" data-light={light.period}
       style={{ '--sky-x': `${light.x}%`, '--sky-y': `${light.y}%` }}>
-      <img className="village-landscape" src={image} alt={description}/>
+      <img className="village-landscape" src={facadeArt[facadeStage] || image} alt={description}/>
+      {roomsFinished && <img className="village-landscape cottage-chimney-background" src={facadeArt[1]} alt=""/>}
+      {chimneyClean && <div className="cottage-chimney-smoke" aria-hidden="true"><i/><i/><i/><i/></div>}
       <div className="village-sky-light" aria-hidden="true"/>
       {light.afterDark && <div className="village-lamp-glows" aria-hidden="true">
         {stage > 0 && <>
@@ -189,16 +202,26 @@ export function VillageArrival({ garden, onAction, onReturn }) {
     {recipeOpen && <Recipe onClose={() => setRecipeOpen(false)}/>}
     {hasRecipe && <nav className="village-house-actions" aria-label="Дедушкин домик">
       <button type="button" className="ghost" onClick={() => setRecipeOpen(true)}><ScrollText size={17}/> Дедушкин рецепт</button>
-      <button type="button" className="ghost" onClick={() => setBakeryRoom('kitchen')}><CookingPot size={17}/> На кухню</button>
-      <button type="button" className="ghost" onClick={() => setBakeryRoom('veranda')}><Trees size={17}/> На веранду</button>
+      <button type="button" className="ghost" onClick={() => setRoom('kitchen')}><CookingPot size={17}/> На кухню</button>
+      <button type="button" className="ghost" onClick={() => setRoom('veranda')}><Trees size={17}/> На веранду</button>
     </nav>}
     <div className="village-welcome">
       <KeyRound size={25}/>
-      <div aria-live="polite"><h3>{stage === 0 ? 'Ключ подошёл. Теперь ты дома.' : VILLAGE_STEPS[stage - 1].note}</h3>
+      <div aria-live="polite"><h3>{hasPier ? 'Ремонт комнат' : stage === 0 ? 'Ключ подошёл. Теперь ты дома.' : VILLAGE_STEPS[stage - 1].note}</h3>
+        {hasPier && <p>{roomsFinished ? 'Все комнаты готовы.' : `Готово комнат: ${facadeStage} из ${COTTAGE_ROOMS.length}`}</p>}
         {missing > 0 && <p>Для следующего улучшения нужно ещё {missing} монет.</p>}
       </div>
       {next && <button type="button" className="ghost" disabled={missing > 0}
         onClick={() => onAction({ type: 'buyVillage', id: next.id })}><Coins size={16}/>{next.cost} · {next.name}</button>}
+      {hasPier && <div className="cottage-yard-actions">
+        <button type="button" className="ghost" onClick={() => setRoom(COTTAGE_ROOMS[Math.min(facadeStage, COTTAGE_ROOMS.length - 1)].id)}>
+          {roomsFinished ? 'Посмотреть комнаты' : 'Зайти в дом'}
+        </button>
+        {roomsFinished && (chimneyClean ? <p role="status">Из трубы идёт дым.</p> :
+          <button type="button" className="ghost" disabled={balance < CHIMNEY_STEP.cost} onClick={() => onAction({ type: 'cleanChimney' })}>
+            <Coins size={16}/> {CHIMNEY_STEP.cost} · {CHIMNEY_STEP.name}
+          </button>)}
+      </div>}
     </div>
   </section>;
 }
