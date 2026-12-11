@@ -569,7 +569,8 @@ function LessonRow({ lesson, student, onStudent, onUpdate }) {
     <button className="lesson-person" onClick={() => onStudent(student?.id)}><div className="avatar">{initials(student?.name)}</div><div><b>{student?.name || 'Удалённый ученик'}</b><span>{lesson.subject || student?.subject}</span></div></button>
     <div className="lesson-topic">{lesson.topic || <span className="muted">Тема не указана</span>}</div>
     <select value={lesson.status} onChange={e => onUpdate(lesson.id, { status: e.target.value })} className={`status status-${lesson.status}`}>
-      <option value="planned">Запланирован</option><option value="completed">Проведён</option><option value="cancelled">Отменён</option>
+      <option value="planned">Запланирован</option><option value="completed">Проведён</option>
+      {lesson.status === 'cancelled' && <option value="cancelled" disabled>Ранее отменён</option>}
     </select>
   </div>;
 }
@@ -919,7 +920,7 @@ function LessonModal({ students, initialDate = localDateKey(new Date()), onClose
           {f.repeatDays.map(d=>{const label={1:'Понедельник',2:'Вторник',3:'Среда',4:'Четверг',5:'Пятница',6:'Суббота',0:'Воскресенье'}[d];return <label className="day-time-field wide" key={d}>{label}<input type="time" value={f.dayTimes[String(d)]||'16:00'} onChange={e=>setDayTime(d,e.target.value)}/></label>;})}
         </>}
         <label>Повторять до<input type="date" min={isoToday} value={f.repeatUntil} onChange={bind('repeatUntil')}/></label>
-        <label>Статус<select value={f.status} onChange={bind('status')}><option value="planned">Запланирован</option><option value="completed">Проведён</option><option value="cancelled">Отменён</option></select></label>
+        <label>Статус<select value={f.status} onChange={bind('status')}><option value="planned">Запланирован</option><option value="completed">Проведён</option></select></label>
         {!f.repeatWeekly&&<label className="wide">Тема урока<input value={f.topic} onChange={bind('topic')} /></label>}
       </div>
       <div className="modal-actions"><button type="button" className="ghost" onClick={onClose}>Отмена</button><button className="primary" type="submit">Добавить урок</button></div>
@@ -958,7 +959,9 @@ function LessonEditModal({ lesson, students, lessons, onClose, onSave, onDelete 
         <label>Дата<input type="date" value={f.date} onChange={bind('date')} autoFocus={moving} /></label>
         <label>Время<input type="time" value={f.time} onChange={bind('time')} /></label>
         <label>Длительность, мин<input type="number" min="15" value={f.duration} onChange={bind('duration')} /></label>
-        <label>Статус<select value={f.status} onChange={bind('status')}><option value="planned">Запланирован</option><option value="completed">Проведён</option><option value="cancelled">Отменён</option></select></label>
+        <label>Статус<select value={f.status} onChange={bind('status')}><option value="planned">Запланирован</option><option value="completed">Проведён</option>
+          {f.status === 'cancelled' && <option value="cancelled" disabled>Ранее отменён</option>}
+        </select></label>
         <label className="wide">Тема урока<input value={f.topic || ''} onChange={bind('topic')} /></label>
         <label className="wide">Домашнее задание<input value={f.homework || ''} onChange={bind('homework')} />{String(f.homework||'').trim() && <div className="homework-due-inline"><span>Срок сдачи ДЗ</span><input type="date" value={f.homeworkDue || ''} onChange={bind('homeworkDue')} /></div>}</label>
         <label className="wide">Картинки и файлы к ДЗ<input type="file" accept="image/*,.pdf,.doc,.docx,.txt" multiple onChange={e=>addHomeworkFiles(e.target.files||[])} /></label>
@@ -1055,7 +1058,7 @@ function Modal({ title, onClose, children }) {
   return <div className="modal-backdrop"><div className="modal"><div className="modal-head"><h2>{title}</h2><button className="icon-button" onClick={onClose}><X size={20} /></button></div>{children}</div></div>;
 }
 
-function Badge({ status }) { return <span className={`badge badge-${status}`}>{status === 'completed' ? 'Проведён' : status === 'cancelled' ? 'Отменён' : 'Запланирован'}</span>; }
+function Badge({ status }) { return <span className={`badge badge-${status}`}>{status === 'completed' ? 'Проведён' : status === 'cancelled' ? 'Ранее отменён' : 'Запланирован'}</span>; }
 function Empty({ text }) { return <div className="empty">{text}</div>; }
 function initials(name = '') { return name.split(' ').filter(Boolean).map(x => x[0]).slice(0, 2).join('').toUpperCase(); }
 function getStudentPrice(student, subject) {

@@ -12,7 +12,6 @@ const hourHeight = 68;
 const statuses = [
   ['planned', 'Запланирован'],
   ['completed', 'Проведён'],
-  ['cancelled', 'Отменён'],
 ];
 
 function arrangeLessons(items) {
@@ -86,7 +85,8 @@ export default function SchedulePage({ students, lessons, studentMap, onAdd, onU
           {items.map(({ lesson, student, start, end, timeLabel, lane, lanes }) => {
             const name = student?.name || 'Удалённый ученик';
             const subject = lesson.subject || student?.subject || '';
-            const statusName = statuses.find(([status]) => status === lesson.status)?.[1];
+            const wasCancelled = lesson.status === 'cancelled';
+            const statusName = wasCancelled ? 'Ранее отменён' : statuses.find(([status]) => status === lesson.status)?.[1];
             return <article className={`timeline-lesson timeline-lesson-${lesson.status}`} key={lesson.id}
               style={{ top: offset(start), height: offset(end) - offset(start), '--lane': lane, '--lanes': lanes }}>
               <button type="button" className="timeline-lesson-open" onClick={() => onEdit(lesson)}
@@ -101,6 +101,7 @@ export default function SchedulePage({ students, lessons, studentMap, onAdd, onU
                 <select aria-label={`Статус урока: ${name}, ${lesson.time}`} value={lesson.status}
                   onChange={e => onUpdate(lesson.id, { status: e.target.value })}>
                   {statuses.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                  {wasCancelled && <option value="cancelled" disabled>{statusName}</option>}
                 </select>
               </label>
             </article>;
