@@ -18,8 +18,8 @@ export const WINTER_STEPS = [
   { id: 'winter-ruby', name: 'Красные шары', cost: 30 },
   { id: 'winter-gold', name: 'Золотые шары', cost: 35 },
   { id: 'winter-teal', name: 'Шары со снежинками', cost: 40 },
-  { id: 'winter-garland', name: 'Гирлянда', cost: 55 },
-  { id: 'winter-star', name: 'Звезда на верхушку', cost: 60 },
+  { id: 'winter-garland', name: 'Гирлянда', cost: 65 },
+  { id: 'winter-star', name: 'Звезда на верхушку', cost: 70 },
 ];
 
 export function winterProgress(station) {

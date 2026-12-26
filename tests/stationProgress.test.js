@@ -28,7 +28,11 @@ test('a tree and five decorations are separate purchases, in order, even before 
     assert.equal(winterProgress(garden.station), index + 1);
     assert.equal(villageStage(garden.station), 0);
   }
-  assert.equal(gardenBalance(garden), start - 280);
+  assert.equal(gardenBalance(garden), start - 300);
+  const previousSave = JSON.parse(JSON.stringify(garden));
+  previousSave.station.purchases['winter-garland'] = 55;
+  previousSave.station.purchases['winter-star'] = 60;
+  assert.equal(gardenBalance(initializeGarden(previousSave, [])), start - 280);
   assert.equal(buy('winter-star'), garden);
   assert.equal(act(garden, 'buyVillage', { id: 'cottage' }).station.purchases.cottage, 140);
 });
