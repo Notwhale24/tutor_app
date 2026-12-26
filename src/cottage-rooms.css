@@ -13,15 +13,13 @@
 .cottage-repairs p{margin-top:7px;color:#687557}
 .cottage-yard-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cottage-yard-actions .ghost:disabled{opacity:.55;cursor:default}
-.cottage-chimney-background{position:absolute;inset:0;mask-image:radial-gradient(ellipse 4.5% 10.5% at 20.3% 11%,#000 85%,transparent)}
-.cottage-chimney-smoke{position:absolute;z-index:1;left:18.9%;top:18.3%;width:11%;height:17%;transform:translateY(-100%);pointer-events:none}
+.cottage-chimney-smoke{position:absolute;z-index:1;left:18.9%;top:17.2%;width:11%;height:17%;transform:translateY(-100%);pointer-events:none}
 .cottage-chimney-smoke i{position:absolute;left:0;bottom:0;width:36%;aspect-ratio:1.55;border-radius:50%;
   background:radial-gradient(ellipse,#f4f2dfbb 6%,#e6e5d58c 32%,#c7c7bc30 62%,transparent 73%);
   animation:chimney-drift 6s linear infinite}
 .cottage-chimney-smoke i:nth-child(2){animation-delay:-1.5s}
 .cottage-chimney-smoke i:nth-child(3){animation-delay:-3s}
 .cottage-chimney-smoke i:nth-child(4){animation-delay:-4.5s}
-.village-scene[data-light=night] .cottage-chimney-smoke{opacity:.62}
 @keyframes chimney-drift{
   0%{opacity:0;transform:translate(-50%,20%) scale(.48)}
   16%{opacity:.93}

@@ -13,6 +13,20 @@ export const VILLAGE_STEPS = [
 ];
 export const villageStage = station => VILLAGE_STEPS.filter(step => stationHas(station, step.id)).length;
 
+export const WINTER_STEPS = [
+  { id: 'winter-fir', name: 'Купить ёлку', cost: 60 },
+  { id: 'winter-ruby', name: 'Красные шары', cost: 30 },
+  { id: 'winter-gold', name: 'Золотые шары', cost: 35 },
+  { id: 'winter-teal', name: 'Шары со снежинками', cost: 40 },
+  { id: 'winter-garland', name: 'Гирлянда', cost: 55 },
+  { id: 'winter-star', name: 'Звезда на верхушку', cost: 60 },
+];
+
+export function winterProgress(station) {
+  const pending = WINTER_STEPS.findIndex(step => !stationHas(station, step.id));
+  return pending < 0 ? WINTER_STEPS.length : pending;
+}
+
 export const GRANDFATHER_LETTER = `Внученька!
 
 Оставляю тебе наш домик у озера и старую мельницу. Домик немного заскучал, мельница давно не крутилась, а в саду всё растёт как вздумается. Думаю, вы с коржиком быстро наведёте там порядок.
@@ -32,7 +46,7 @@ export function normalizeStation(value) {
     delivered: source.delivered === true,
     read: source.read === true,
     name: typeof source.name === 'string' ? source.name.trim().slice(0, 32) : '',
-    purchases: Object.fromEntries([...STATION_STEPS, ...VILLAGE_STEPS, ...COTTAGE_STEPS, CHIMNEY_STEP].filter(step => Number.isFinite(source.purchases?.[step.id]) && source.purchases[step.id] >= 0)
+    purchases: Object.fromEntries([...STATION_STEPS, ...VILLAGE_STEPS, ...COTTAGE_STEPS, CHIMNEY_STEP, ...WINTER_STEPS].filter(step => Number.isFinite(source.purchases?.[step.id]) && source.purchases[step.id] >= 0)
       .map(step => [step.id, source.purchases[step.id]])),
     visited: source.visited === true,
     buns: source.buns === 'kitchen' || source.buns === 'veranda' ? source.buns : null,

@@ -1,4 +1,4 @@
-import { normalizeStation, stationSpent, stationHas, stationReady, STATION_STEPS, VILLAGE_STEPS } from './stationProgress.js';
+import { normalizeStation, stationSpent, stationHas, stationReady, STATION_STEPS, VILLAGE_STEPS, WINTER_STEPS, winterProgress } from './stationProgress.js';
 import { CHIMNEY_STEP, COTTAGE_ROOMS, COTTAGE_STEPS, cottageStage } from './cottageProgress.js';
 
 export function lessonCoins(minutes = 60) {
@@ -100,6 +100,12 @@ export function updateStation(garden, action) {
       const name = typeof action.name === 'string' ? action.name.trim().slice(0, 32) : '';
       if (!stationHas(station, 'sign') || !name || name === station.name) return garden;
       next = { ...station, name };
+      break;
+    }
+    case 'buyWinter': {
+      const step = WINTER_STEPS[winterProgress(station)];
+      if (!stationReady(station) || !station.visited || !step || step.id !== action.id || gardenBalance(garden) < step.cost) return garden;
+      next = { ...station, purchases: { ...station.purchases, [step.id]: step.cost } };
       break;
     }
     case 'buyVillage':

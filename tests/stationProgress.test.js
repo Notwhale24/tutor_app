@@ -1,12 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeGarden, gardenBalance, updateStation, buyDecoration, rewardLessons } from '../src/gardenProgress.js';
-import { STATION_STEPS, VILLAGE_STEPS, stationReady, GRANDFATHER_LETTER, stationArtworkStage, villageStage } from '../src/stationProgress.js';
+import { STATION_STEPS, VILLAGE_STEPS, WINTER_STEPS, winterProgress, stationReady, GRANDFATHER_LETTER, stationArtworkStage, villageStage } from '../src/stationProgress.js';
 import { CHIMNEY_STEP, COTTAGE_STEPS, cottageStage } from '../src/cottageProgress.js';
 
 const saved = () => initializeGarden({ version: 2, rewarded: ['old'], rewards: { old: 1000 }, owned: ['flowers'], plantedAt: { flowers: 1 }, celebrated: ['2026-11-23'] }, []);
 const act = (g, type, extra = {}) => updateStation(g, { type, ...extra });
 const opened = () => act(act(saved(), 'deliver'), 'read');
+
+test('a tree and five decorations are separate purchases, in order, even before the pier', () => {
+  let garden = opened();
+  const buy = id => act(garden, 'buyWinter', { id });
+  assert.equal(buy('winter-fir'), garden);
+  for (const step of STATION_STEPS) garden = act(garden, 'buy', { id: step.id });
+  garden = act(garden, 'name', { name: 'Ёлкино' });
+  assert.equal(buy('winter-fir'), garden);
+  garden = act(garden, 'visit');
+  const start = gardenBalance(garden);
+  assert.equal(WINTER_STEPS.length, 6);
+  for (const [index, step] of WINTER_STEPS.entries()) {
+    if (index < 5) assert.equal(buy(WINTER_STEPS[index + 1].id), garden);
+    const balance = gardenBalance(garden);
+    garden = buy(step.id);
+    assert.equal(gardenBalance(garden), balance - step.cost);
+    assert.equal(buy(step.id), garden);
+    garden = initializeGarden(JSON.parse(JSON.stringify(garden)), []);
+    assert.equal(winterProgress(garden.station), index + 1);
+    assert.equal(villageStage(garden.station), 0);
+  }
+  assert.equal(gardenBalance(garden), start - 280);
+  assert.equal(buy('winter-star'), garden);
+  assert.equal(act(garden, 'buyVillage', { id: 'cottage' }).station.purchases.cottage, 140);
+});
 
 test('a village saved before the pier keeps its 40 coins, existing purchases and buns', () => {
   const purchases = { roof: 90, walls: 65, sign: 35, railway: 110, cottage: 140, mill: 180 };
@@ -15,6 +40,7 @@ test('a village saved before the pier keeps its 40 coins, existing purchases and
     station: { read: true, visited: true, name: 'Ромашково', purchases, buns: 'veranda' },
   }, []);
   assert.equal(gardenBalance(garden), 40);
+  assert.equal(act(garden, 'buyWinter', { id: 'winter-fir' }), garden);
   assert.deepEqual(garden.station.purchases, purchases);
   assert.equal(garden.station.buns, 'veranda');
   assert.equal(villageStage(garden.station), 2);

@@ -1,17 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Coins, CookingPot, KeyRound, Mail, Route, ScrollText, Trees, X } from 'lucide-react';
 import { gardenBalance } from './gardenProgress.js';
-import { GRANDFATHER_LETTER, STATION_STEPS, VILLAGE_STEPS, stationHas, stationReady, villageStage } from './stationProgress.js';
-import villageArrival from './assets/station/village-arrival.webp';
-import villageHouse from './assets/station/village-house.webp';
-import villageMill from './assets/station/village-mill.webp';
-import villageRestored from './assets/station/village-restored.webp';
+import { GRANDFATHER_LETTER, STATION_STEPS, VILLAGE_STEPS, stationHas, stationReady, villageStage, winterProgress } from './stationProgress.js';
+import villageArrival from './assets/station/winter/village-arrival.webp';
+import villageHouse from './assets/station/winter/village-house.webp';
+import villageMill from './assets/station/winter/village-mill.webp';
+import villageRestored from './assets/station/winter/village-restored.webp';
+import villageHall from './assets/station/winter/village-hall.webp';
+import villageFacade from './assets/station/winter/village-facade.webp';
 import villageKitchen from './assets/station/village-kitchen.webp';
-import villageVeranda from './assets/station/village-veranda.webp';
+import villageVeranda from './assets/station/winter/village-veranda.webp';
 import cinnamonBuns from './assets/station/cinnamon-buns.webp';
-import { useVillageLight } from './villageLight.js';
 import { CHIMNEY_STEP, COTTAGE_ROOMS, cottageStage } from './cottageProgress.js';
-import CottageRoom, { facadeArt } from './CottageRooms.jsx';
+import CottageRoom from './CottageRooms.jsx';
+import { VillageTree, WinterShop } from './WinterTree.jsx';
 import './station-journey.css';
 
 function Letter({ onClose, onContinue }) {
@@ -91,10 +93,10 @@ export default function StationJourney({ garden, onAction, travelling, onTravel,
 }
 
 const villageScenes = [
-  [villageArrival, 'Дедушкин домик с закрытыми ставнями, старая мельница и озеро'],
-  [villageHouse, 'Домик с открытыми ставнями и светом в окнах'],
-  [villageMill, 'Починенный домик и мельница с новыми крыльями'],
-  [villageRestored, 'Обустроенная деревня с деревянной лодкой у причала'],
+  [villageArrival, 'Заснеженный домик с закрытыми ставнями, старая мельница и озеро'],
+  [villageHouse, 'Домик в снегу с открытыми ставнями и светом в окнах'],
+  [villageMill, 'Зимняя деревня с отремонтированной мельницей и старым причалом'],
+  [villageRestored, 'Зимняя деревня с деревянной лодкой у нового причала'],
 ];
 
 function Recipe({ onClose }) {
@@ -114,9 +116,7 @@ function Recipe({ onClose }) {
   </dialog>;
 }
 
-const fireflies = [[58, 63], [61, 58], [65, 60], [68, 55], [72, 60], [76, 57], [59, 70], [67, 67]];
-
-function VillageBakery({ view, station, light, onAction, onRoom, onClose }) {
+function VillageBakery({ view, station, onAction, onRoom, onClose }) {
   const veranda = view === 'veranda';
   const buns = station.buns;
   const [offer, setOffer] = useState(false);
@@ -128,17 +128,14 @@ function VillageBakery({ view, station, light, onAction, onRoom, onClose }) {
       <button type="button" className="ghost" onClick={onClose}><ArrowLeft size={16}/> К домику</button>
     </div>
     <div className={`village-scene village-bakery ${veranda ? 'village-bakery-veranda' : ''}`}
-      data-light={veranda ? light.period : undefined}>
+      data-season={veranda ? 'winter' : undefined}>
       <img className="village-landscape" src={veranda ? villageVeranda : villageKitchen}
-        alt={veranda ? 'Деревянная веранда с видом на озеро' : 'Кухня с каменной печью и льняной скатертью'}/>
+        alt={veranda ? 'Деревянная веранда с видом на заснеженный берег озера' : 'Кухня с каменной печью и льняной скатертью'}/>
       {!veranda && buns === 'kitchen' && <button type="button" className="village-buns" aria-expanded={offer}
         onClick={() => setOffer(!offer)}>
         <img src={cinnamonBuns} alt="Свежие булочки с корицей"/>
       </button>}
       {veranda && buns === 'veranda' && <img className="village-buns" src={cinnamonBuns} alt="Корзинка с булочками на столе"/>}
-      {veranda && light.afterDark && <div className="village-lamp-glows" aria-hidden="true">
-        <i className="window-glow veranda-lamp-glow"/>
-      </div>}
     </div>
     <div className="village-bakery-actions">
       {!veranda && !buns && <button type="button" className="primary" onClick={() => onAction({ type: 'bakeBuns' })}>
@@ -159,10 +156,11 @@ function VillageBakery({ view, station, light, onAction, onRoom, onClose }) {
 }
 
 export function VillageArrival({ garden, onAction, onReturn }) {
-  const light = useVillageLight();
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [room, setRoom] = useState(null);
+  const [treeOpen, setTreeOpen] = useState(false);
   const { station } = garden;
+  const treeStage = winterProgress(station);
   const stage = villageStage(station);
   const hasPier = stationHas(station, 'pier');
   const hasRecipe = stationHas(station, 'mill');
@@ -171,34 +169,25 @@ export function VillageArrival({ garden, onAction, onReturn }) {
   const chimneyClean = roomsFinished && stationHas(station, CHIMNEY_STEP.id);
   const balance = gardenBalance(garden);
   const [image, description] = villageScenes[stage];
+  const winterScene = roomsFinished ? villageFacade : facadeStage > 0 ? villageHall : image;
   const next = VILLAGE_STEPS[stage];
   const missing = next ? Math.max(0, Math.ceil(next.cost - balance)) : 0;
   if ((room === 'kitchen' || room === 'veranda') && hasRecipe) return <VillageBakery key={room} view={room}
-    station={station} light={light} onRoom={setRoom} onAction={onAction} onClose={() => setRoom(null)}/>;
+    station={station} onRoom={setRoom} onAction={onAction} onClose={() => setRoom(null)}/>;
   const selectedRoom = hasPier && COTTAGE_ROOMS.find(item => item.id === room);
   if (selectedRoom) return <CottageRoom room={selectedRoom} station={station} balance={balance}
     onAction={onAction} onRoom={setRoom} onClose={() => setRoom(null)}/>;
   return <section className="village-arrival" aria-label="Дедушкин домик в деревне">
     <div className="station-panel-heading"><div><span className="garden-eyebrow">НОВАЯ ГЛАВА</span><h2>Домик у озера</h2><p>Вы с коржиком добрались. Вот он — дедушкин дом и старая мельница.</p></div><button type="button" className="ghost" onClick={onReturn}><Route size={16}/> Вернуться в сад</button></div>
-    <div className="village-scene" data-light={light.period}
-      style={{ '--sky-x': `${light.x}%`, '--sky-y': `${light.y}%` }}>
-      <img className="village-landscape" src={facadeArt[facadeStage] || image} alt={description}/>
-      {roomsFinished && <img className="village-landscape cottage-chimney-background" src={facadeArt[1]} alt=""/>}
+    <div className="village-scene" data-season="winter">
+      <img className="village-landscape" src={winterScene} alt={description}/>
+      {treeStage > 0 && <button type="button" className="winter-tree-spot" aria-label="Рассмотреть ёлку" onClick={() => setTreeOpen(true)}>
+        <VillageTree stage={treeStage}/>
+      </button>}
       {chimneyClean && <div className="cottage-chimney-smoke" aria-hidden="true"><i/><i/><i/><i/></div>}
-      <div className="village-sky-light" aria-hidden="true"/>
-      {light.afterDark && <div className="village-lamp-glows" aria-hidden="true">
-        {stage > 0 && <>
-          <i className="window-glow" style={{ left: '15.5%', top: '47%' }}/>
-          <i className="window-glow" style={{ left: '37.5%', top: '47%' }}/>
-          <i className="window-glow village-ground-glow" style={{ left: '29%', top: '61%' }}/>
-        </>}
-        {hasPier && <i className="window-glow village-ground-glow" style={{ left: '82%', top: '76%' }}/>}
-      </div>}
-      {light.period === 'evening' && hasPier && <div className="village-evening-details" aria-hidden="true">
-        <span className="village-reflection" style={{ left: '84%', top: '83%' }}/>
-        {fireflies.map(([x, y], index) => <i key={index} style={{ left: `${x}%`, top: `${y}%`, '--delay': `${index * 0.65}s` }}/>)}
-      </div>}
     </div>
+    <WinterShop stage={treeStage} balance={balance} onAction={onAction} scene={winterScene}
+      open={treeOpen} onOpen={() => setTreeOpen(true)} onClose={() => setTreeOpen(false)}/>
     {recipeOpen && <Recipe onClose={() => setRecipeOpen(false)}/>}
     {hasRecipe && <nav className="village-house-actions" aria-label="Дедушкин домик">
       <button type="button" className="ghost" onClick={() => setRecipeOpen(true)}><ScrollText size={17}/> Дедушкин рецепт</button>

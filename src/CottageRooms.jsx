@@ -4,11 +4,9 @@ import { COTTAGE_ROOMS, COTTAGE_STEPS, roomProgress } from './cottageProgress.js
 import { stationHas } from './stationProgress.js';
 import './cottage-rooms.css';
 
-const art = import.meta.glob('./assets/station/cottage/*.webp', { eager: true, query: '?url', import: 'default' });
+const art = import.meta.glob(['./assets/station/cottage/*.webp', '!./assets/station/cottage/facade-*.webp'], { eager: true, query: '?url', import: 'default' });
 const artwork = file => art[`./assets/station/cottage/${file}.webp`];
 const roomStages = ['before', 'step-1', 'step-2', 'after'];
-
-export const facadeArt = [undefined, artwork('facade-hall'), artwork('facade-hall'), artwork('facade-living')];
 
 function cottageRoomArt(room, stage) {
   return artwork(`${room.id}-${roomStages[stage]}`);
