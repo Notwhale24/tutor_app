@@ -6,7 +6,7 @@ import GardenLandscape, { gardenAsset } from './IntegratedGarden';
 import StationJourney, { VillageArrival, JourneyCurtain } from './StationJourney.jsx';
 import { stationReady } from './stationProgress.js';
 
-export default function SuccessGarden({ garden, onBuy, onToggle, cloudEnabled, saveError, onStationAction, onJourneyOverlayChange, startInVillage = false }) {
+export default function SuccessGarden({ garden, onBuy, onToggle, onStationAction, onJourneyOverlayChange, startInVillage = false }) {
   const [shop, setShop] = useState(false);
   const [notice, setNotice] = useState('');
   const [travelling, setTravelling] = useState(false);
@@ -48,6 +48,5 @@ export default function SuccessGarden({ garden, onBuy, onToggle, cloudEnabled, s
       const owned=garden.owned.includes(item.id), shown=visible(item.id), unlocked=decorationUnlocked(garden,item.id);
       return <div className="garden-shop-item" key={item.id}><img className="garden-item-art" src={gardenAsset(item.id)} alt="" loading="lazy" width="100" height="80"/><strong>{item.name}</strong>{owned ? <button type="button" className="ghost" onClick={()=>onToggle(item.id)}>{shown ? <EyeOff size={14}/> : <Eye size={14}/>} {shown ? 'Спрятать' : 'В сад'}</button> : <button type="button" className="ghost" disabled={!unlocked || balance<item.cost} onClick={()=>{onBuy(item.id);setNotice(`В саду теперь есть ${item.name.toLowerCase()}!`);}}><Coins size={14}/>{item.cost}</button>}{!unlocked && <span className="garden-locked">Сначала купи: {DECORATIONS.find(d=>d.id===item.requires)?.name}</span>}{owned && <span className="garden-owned"><Check size={12}/> Куплено</span>}</div>;
     })}</div><span className="garden-shop-notice" role="status">{notice}</span></div>}
-    {(!cloudEnabled || saveError) && <p className="garden-save-note" role="status">{saveError ? 'Сад сохранён в этом браузере. Облачное сохранение пока недоступно.' : 'Сад и украшения сохраняются в этом браузере.'}</p>}
   </section>;
 }

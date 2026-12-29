@@ -19,6 +19,9 @@ import SchedulePage from './SchedulePage';
 import { stationReady } from './stationProgress.js';
 import './student-grades.css';
 
+import { connectSync } from './cloudSync.js';
+import { fetchCloudData, sendChange } from './cloudApi.js';
+
 const today = new Date();
 const localDateKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; };
 const localMonthKey = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
@@ -26,91 +29,7 @@ const isoToday = localDateKey(today);
 const SUBJECTS = ['Математика', 'Русский язык', 'Физика'];
 const RUB = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 
-const seed = {
-  students: [
-    { id: 1, name: 'Иван Петров', subject: 'Математика', secondSubject: '', grade: '8', price: 1500, priceSecond: 0, duration: 60, durationSecond: 60, parentPhone: '', phone: '', telemostLink: '', yandexBoardLink: '', notes: 'Нужна дополнительная практика по алгебре.', active: true },
-    { id: 2, name: 'Анна Смирнова', subject: 'Русский язык', secondSubject: '', grade: '7', price: 1400, priceSecond: 0, duration: 60, durationSecond: 60, parentPhone: '', phone: '', telemostLink: '', yandexBoardLink: '', notes: 'Работаем над грамотностью и сочинениями.', active: true },
-    { id: 3, name: 'Сергей Иванов', subject: 'Физика', secondSubject: '', grade: '10', price: 2000, priceSecond: 0, duration: 90, durationSecond: 90, parentPhone: '', phone: '', telemostLink: '', yandexBoardLink: '', notes: 'Подготовка к контрольным и экзамену.', active: true }
-  ],
-  lessons: [
-    { id: 101, studentId: 1, subject: 'Математика', date: isoToday, time: '16:00', status: 'completed', topic: 'Квадратные уравнения', homework: '№ 234–240', comment: 'Нужно повторить формулу дискриминанта.' },
-    { id: 102, studentId: 2, subject: 'Русский язык', date: isoToday, time: '17:30', status: 'planned', topic: 'Причастия', homework: '', comment: '' },
-    { id: 103, studentId: 3, subject: 'Физика', date: isoToday, time: '19:00', status: 'planned', topic: 'Механика', homework: '', comment: '' }
-  ],
-  homework: [
-    { id: 201, studentId: 1, subject: 'Математика', text: '№ 234–240', due: isoToday, status: 'pending' },
-    { id: 202, studentId: 2, subject: 'Русский язык', text: 'Упражнения 5–8', due: isoToday, status: 'done' }
-  ],
-  payments: [
-    { id: 301, studentId: 1, lessonId: 101, amount: 1500, date: isoToday, status: 'paid' },
-    { id: 302, studentId: 1, amount: 1500, date: isoToday, status: 'unpaid' },
-    { id: 303, studentId: 2, lessonId: 102, amount: 1400, date: isoToday, status: 'paid' }
-  ]
-};
-
-function stripBinaryAttachmentData(value) {
-  if (!Array.isArray(value)) return value;
-  return value.map(item => {
-    if (!item || typeof item !== 'object') return item;
-    const { data, ...rest } = item;
-    return rest;
-  });
-}
-
-function serializableForLocalStorage(key, value) {
-  // Photo/file contents are kept in React state long enough for the Supabase
-  // sync to upload them, but are never copied into localStorage. This avoids
-  // the browser's small localStorage quota breaking the save on larger photos.
-  if (key === 'tm_homework' && Array.isArray(value)) {
-    return value.map(h => ({ ...h, attachments: stripBinaryAttachmentData(h.attachments || []) }));
-  }
-  if (key === 'tm_lessons' && Array.isArray(value)) {
-    return value.map(l => ({ ...l, homeworkAttachments: stripBinaryAttachmentData(l.homeworkAttachments || []) }));
-  }
-  return value;
-}
-
-function usePersistentState(key, initial, syncCloud = true) {
-  const [value, setValueState] = useState(() => {
-    try {
-      const saved = localStorage.getItem(key);
-      return saved ? JSON.parse(saved) : initial;
-    } catch {
-      return initial;
-    }
-  });
-
-  const setValue = useCallback((next) => {
-    setValueState(prev => {
-      const resolved = typeof next === 'function' ? next(prev) : next;
-      try {
-        // Write to localStorage immediately so F5/refresh cannot happen
-        // before the newest React state reaches the local cache.
-        localStorage.setItem(key, JSON.stringify(serializableForLocalStorage(key, resolved)));
-      } catch (e) {
-        console.warn('Не удалось записать локальный кэш:', e);
-      }
-      if (key === 'tm_tax_rate' && typeof window !== 'undefined' && window.__tmRequestCloudSync) {
-        window.__tmRequestCloudSync({ taxRate: resolved });
-      }
-      return resolved;
-    });
-  }, [key]);
-
-  useEffect(() => {
-    // Keep localStorage in sync after hydration/reconciliation as well.
-    try {
-      localStorage.setItem(key, JSON.stringify(serializableForLocalStorage(key, value)));
-    } catch (e) {
-      console.warn('Не удалось записать локальный кэш:', e);
-    }
-    if (syncCloud && typeof window !== 'undefined' && window.__tmRequestCloudSync) {
-      window.__tmRequestCloudSync();
-    }
-  }, [key, value, syncCloud]);
-
-  return [value, setValue];
-}
+const AccountContext = React.createContext(null);
 
 const nav = [
   ['dashboard', 'Главная', LayoutDashboard],
@@ -120,31 +39,19 @@ const nav = [
   ['homework', 'Домашние задания', ClipboardList],
 ];
 
-function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
-  const [students, setStudents] = usePersistentState('tm_students', seed.students, false);
-  const [lessons, setLessons] = usePersistentState('tm_lessons', seed.lessons, false);
-  const [homework, setHomework] = usePersistentState('tm_homework', seed.homework, false);
-  const [storedPayments, setStoredPayments] = usePersistentState('tm_payments', seed.payments, false);
-  const gardenKey = `tm_garden_${userId}`;
-  const [garden, setGarden] = useState(() => {
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(gardenKey)); } catch { /* Start a new garden. */ }
-    return initializeGarden(initialGarden ?? saved, lessons);
-  });
+function LocalApp({ sync }) {
+  const [students, setStudents] = useState(sync.initial.students);
+  const [lessons, setLessons] = useState(sync.initial.lessons);
+  const [homework, setHomework] = useState(sync.initial.homework);
+  const [storedPayments, setStoredPayments] = useState(sync.initial.payments);
+  const [taxRate, setTaxRate] = useState(sync.initial.taxRate);
+  const [garden, setGarden] = useState(sync.initial.garden);
+  const [syncStatus, setSyncStatus] = useState('');
   const [flowerVisit, setFlowerVisit] = useState(false);
   const [journeyOverlay, setJourneyOverlay] = useState(false);
   const onStationAction = useCallback(action => setGarden(previous => updateStation(previous, action)), []);
-  const [gardenSaveError, setGardenSaveError] = useState(false);
   const closeFlowerVisit = useCallback(() => setFlowerVisit(false), []);
-  useEffect(() => {
-    const report = event => { if (event.detail.uid === userId) setGardenSaveError(event.detail.error); };
-    window.addEventListener('tm-garden-sync', report);
-    return () => window.removeEventListener('tm-garden-sync', report);
-  }, [userId]);
   useEffect(() => { setGarden(prev => rewardLessons(prev, lessons, l => l.duration || getStudentDuration(students.find(s => String(s.id) === String(l.studentId)), l.subject) || 60)); }, [lessons, students]);
-  useEffect(() => {
-    try { localStorage.setItem(gardenKey, JSON.stringify(garden)); } catch { /* Cloud sync still runs. */ }
-  }, [garden, gardenKey]);
   const [page, setPage] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -191,13 +98,18 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
   const unpaid = payments.filter(p => p.status === 'unpaid').reduce((sum, p) => sum + Number(p.amount), 0);
   const monthIncome = payments.filter(p => p.status === 'paid' && p.category !== 'Налог').reduce((sum, p) => sum + Number(p.amount), 0);
 
-  // Sync the complete current React snapshot instead of letting individual state effects
-  // race through localStorage. This prevents status changes/deletions from being overwritten.
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.__tmRequestCloudSync) {
-      window.__tmRequestCloudSync({ students, lessons, homework, payments, ...(initialGarden !== undefined ? { garden } : {}) });
-    }
-  }, [students, lessons, homework, payments, garden, initialGarden]);
+  React.useLayoutEffect(() => sync.subscribe(data => {
+    setStudents(data.students);
+    setLessons(data.lessons);
+    setHomework(data.homework);
+    setStoredPayments(data.payments);
+    setTaxRate(data.taxRate);
+    setGarden(data.garden);
+  }, setSyncStatus), [sync]);
+
+  React.useLayoutEffect(() => {
+    sync.capture({ students, lessons, homework, payments, garden, taxRate });
+  }, [sync, students, lessons, homework, payments, garden, taxRate]);
 
   function addStudent(data) {
     setStudents(prev => [...prev, { ...data, id: crypto.randomUUID() }]);
@@ -300,11 +212,7 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
   function updateHomework(id, patch) {
     const existing = homework.find(h => String(h.id) === String(id));
     const lessonId = existing?.lessonId || (String(id).startsWith('lesson-') ? String(id).slice(7) : null);
-    const deletedPaths = Array.isArray(patch?._deletedAttachmentPaths) ? patch._deletedAttachmentPaths : [];
-    const { _deletedAttachmentPaths, ...cleanPatch } = patch || {};
-    if (deletedPaths.length && typeof window !== 'undefined' && window.__tmMarkHomeworkFileDeleted) {
-      deletedPaths.filter(Boolean).forEach(path => window.__tmMarkHomeworkFileDeleted(path));
-    }
+    const cleanPatch = patch || {};
     if (existing) {
       setHomework(prev => prev.map(h => String(h.id) === String(id) ? { ...h, ...cleanPatch } : h));
     } else if (lessonId) {
@@ -406,7 +314,7 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
           </button>
         ))}</nav>
         <div className="sidebar-garden"><CozyArt scene="corgi" /></div>
-        <div className="sidebar-footer"><div>С заботой о каждом занятии</div><div className="backup-tools"><button type="button" className="backup-btn" onClick={exportBackup}><Download size={14} /> Экспорт</button><select className="backup-select" defaultValue="all" onChange={e=>exportByType(e.target.value)}><option value="all">Экспортировать…</option><option value="students">Только ученики</option><option value="homework">Только ДЗ</option><option value="finance">Только финансы</option></select><label className="backup-btn"><Upload size={14} /> Импорт<input key={importInputKey} type="file" accept="application/json,.json" onChange={importBackup} /></label><button type="button" className="backup-btn" onClick={() => window.__tmLogout?.()}>Выйти</button></div></div>
+        <div className="sidebar-footer"><div>С заботой о каждом занятии</div><div className="backup-tools"><button type="button" className="backup-btn" onClick={exportBackup}><Download size={14} /> Экспорт</button><select className="backup-select" defaultValue="all" onChange={e=>exportByType(e.target.value)}><option value="all">Экспортировать…</option><option value="students">Только ученики</option><option value="homework">Только ДЗ</option><option value="finance">Только финансы</option></select><label className="backup-btn"><Upload size={14} /> Импорт<input key={importInputKey} type="file" accept="application/json,.json" onChange={importBackup} /></label><button type="button" className="backup-btn" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Выйти</button></div></div>
       </aside>
 
       {sidebarOpen && <div className="backdrop" onClick={() => setSidebarOpen(false)} />}
@@ -424,6 +332,15 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
         </header>
 
         <div className="content">
+          {syncStatus && <div role="status" className="sync-notice">
+            <span>{{
+              saving: 'Сохраняю изменения…',
+              offline: 'Нет связи с облаком. Данные в этом браузере доступны. Повторю синхронизацию автоматически.',
+              files: 'Вложения ждут отправки. Повторю загрузку автоматически.',
+              storage: 'Не удалось сохранить локальную копию. Дождитесь синхронизации перед обновлением страницы.',
+            }[syncStatus]}</span>
+            {syncStatus !== 'saving' && <button className="ghost" onClick={sync.retry}>Повторить</button>}
+          </div>}
           {page === 'dashboard' && <Dashboard
             students={students}
             lessons={lessons}
@@ -435,8 +352,6 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
             onJourneyOverlayChange={setJourneyOverlay}
             onGardenBuy={id => setGarden(prev => buyDecoration(prev, id))}
             onGardenToggle={id => setGarden(prev => prev.owned.includes(id) ? { ...prev, hidden: prev.hidden.includes(id) ? prev.hidden.filter(x => x !== id) : [...prev.hidden, id] } : prev)}
-            gardenCloudEnabled={initialGarden !== undefined}
-            gardenSaveError={gardenSaveError}
             onLessonUpdate={updateLesson}
             onAddLesson={date => setLessonModal(date)}
             onHomework={() => setHomeworkModal(true)}
@@ -479,7 +394,7 @@ function LocalApp({ initialTaxRate = null, initialGarden, userId = 'local' }) {
             monthIncome={monthIncome}
             unpaid={unpaid}
             onAdd={() => setPaymentModal(true)}
-            initialTaxRate={initialTaxRate}
+            taxRate={taxRate} setTaxRate={setTaxRate}
           />}
         </div>
       </main>
@@ -513,7 +428,7 @@ function Stat({ icon: Icon, label, value, hint }) {
   return <div className="stat card"><div className="stat-icon"><Icon size={20} /></div><div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div></div>;
 }
 
-function Dashboard({ students, lessons, homework, payments, studentMap, onLessonUpdate, onAddLesson, onHomework, onStudent, garden, onGardenBuy, onGardenToggle, gardenCloudEnabled, gardenSaveError, onStationAction, onJourneyOverlayChange }) {
+function Dashboard({ students, lessons, homework, payments, studentMap, onLessonUpdate, onAddLesson, onHomework, onStudent, garden, onGardenBuy, onGardenToggle, onStationAction, onJourneyOverlayChange }) {
   const dailyMessages = useDailyMessages();
   const currentDate = new Date();
   const days = [
@@ -549,7 +464,7 @@ function Dashboard({ students, lessons, homework, payments, studentMap, onLesson
           </section>;
         })}
       </div>
-      <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle} cloudEnabled={gardenCloudEnabled} saveError={gardenSaveError}
+      <SuccessGarden garden={garden} onBuy={onGardenBuy} onToggle={onGardenToggle}
         onStationAction={onStationAction} onJourneyOverlayChange={onJourneyOverlayChange} startInVillage={stationReady(garden.station)}/>
       <div className="dashboard-side">
       <section className="card section-card garden-homework">
@@ -698,7 +613,7 @@ function HomeworkPage({ homework, setHomework, students, lessons, setLessons, on
     <section className="card section-card"><div className="section-head homework-list-head"><div><h2>Домашние задания</h2><span>{tab==='current'?'актуальные задания':'архив заданий'}</span></div><div className="homework-tools"><div className="segmented"><button className={tab==='current'?'active':''} onClick={()=>setTab('current')}>Текущие</button><button className={tab==='archive'?'active':''} onClick={()=>setTab('archive')}>Архив</button></div><button className="ghost" onClick={archiveDone} disabled={!rows.some(h=>h.status==='done')}>Архивировать выполненные</button></div></div>
       <div className="filters-row"><select value={studentFilter} onChange={e=>setStudentFilter(e.target.value)}><option value="all">Все ученики</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><select value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">Все предметы</option>{subjects.map(s=><option key={s}>{s}</option>)}</select></div>
       {visible.map(h=><div className={`hw-row ${h.status==='done'||h.status==='archived'?'done':''}`} key={h.id}>
-        <div onClick={()=>toggle(h)}><b>{map[String(h.studentId)]?.name||'Удалённый ученик'}</b><span>{h.subject} • {h.text || 'Задание во вложении'}</span>{(h.attachments?.length>0)&&<div className="hw-attachments-mini">{h.attachments.slice(0,3).map((a,i)=>a.type?.startsWith('image/')?<button type="button" className="attachment-thumb" key={i} onClick={e=>{e.stopPropagation();setAttachmentViewer(a);}}><img src={a.data || a.url} alt={a.name||'Вложение'}/></button>:<button type="button" className="file-chip file-chip-button" key={i} onClick={e=>{e.stopPropagation();setAttachmentViewer(a);}}>{a.name}</button>)}</div>}</div>
+        <div onClick={()=>toggle(h)}><b>{map[String(h.studentId)]?.name||'Удалённый ученик'}</b><span>{h.subject} • {h.text || 'Задание во вложении'}</span>{(h.attachments?.length>0)&&<div className="hw-attachments-mini">{h.attachments.slice(0,3).map((a,i)=>a.type?.startsWith('image/')?<button type="button" className="attachment-thumb" key={i} onClick={e=>{e.stopPropagation();setAttachmentViewer(a);}}><AttachmentThumbnail attachment={a} /></button>:<button type="button" className="file-chip file-chip-button" key={i} onClick={e=>{e.stopPropagation();setAttachmentViewer(a);}}>{a.name}</button>)}</div>}</div>
         <small onClick={()=>toggle(h)} className={h.due && h.due < localDateKey(new Date()) && h.status!=='done' ? 'overdue' : ''}>{h.due?`до ${formatDate(h.due)}`:'без срока'}</small>
         <span onClick={()=>toggle(h)} className={`hw-status ${h.status==='done'||h.status==='archived'?'success-text':h.status==='not_done'?'danger-text':'pending-text'}`}>{statusText(h)}</span>
         <div className="hw-quick-actions"><button type="button" className="icon-action" title="Редактировать" onClick={()=>onEdit(h)}>✎</button><button type="button" className="icon-action danger-icon" title="Удалить" onClick={()=>requestDelete(h)}><Trash2 size={15}/></button></div>
@@ -708,38 +623,13 @@ function HomeworkPage({ homework, setHomework, students, lessons, setLessons, on
       {attachmentViewer&&<AttachmentViewer attachment={attachmentViewer} onClose={()=>setAttachmentViewer(null)} />}
   </div>;
 }
-function FinancePage({ payments, setPayments, students, lessons, onAdd, initialTaxRate }) {
+function FinancePage({ payments, setPayments, students, lessons, onAdd, taxRate, setTaxRate }) {
   const map = Object.fromEntries(students.map(s => [String(s.id), s]));
   const [selectedWeek, setSelectedWeek] = useState(() => localDateKey(startOfWeek(new Date())));
   const [periodOpen, setPeriodOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [from, setFrom] = useState(isoToday);
   const [to, setTo] = useState(isoToday);
-  const [taxRate, setTaxRateState] = useState(() => initialTaxRate !== null && initialTaxRate !== undefined
-    ? String(initialTaxRate)
-    : (localStorage.getItem('tm_tax_rate') || '0'));
-  const setTaxRate = useCallback((next) => {
-    setTaxRateState(prev => {
-      const resolved = typeof next === 'function' ? next(prev) : next;
-      try { localStorage.setItem('tm_tax_rate', String(resolved)); } catch {}
-      if (typeof window !== 'undefined' && window.__tmSaveTaxRate) {
-        void window.__tmSaveTaxRate(resolved).catch(err => console.error('Tax sync:', err));
-      }
-      return resolved;
-    });
-  }, []);
-  useEffect(() => {
-    if (initialTaxRate !== null && initialTaxRate !== undefined) {
-      const value = String(initialTaxRate);
-      setTaxRateState(prev => {
-        if (String(prev) !== value) {
-          try { localStorage.setItem('tm_tax_rate', value); } catch {}
-        }
-        return value;
-      });
-    }
-  }, [initialTaxRate]);
-
   const weekStart = new Date(selectedWeek + 'T00:00:00');
   const weekEnd = addDays(weekStart, 7);
   const currentWeek = localDateKey(startOfWeek(new Date()));
@@ -938,7 +828,8 @@ function LessonEditModal({ lesson, students, lessons, onClose, onSave, onDelete 
   const [attachmentViewer, setAttachmentViewer] = useState(null);
   const allowedSubjects = [student?.subject, student?.secondSubject].filter(Boolean);
   const bind = k => e => setF(prev => ({ ...prev, [k]: e.target.value }));
-  const addHomeworkFiles = files => Promise.all([...files].map(file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({name:file.name,type:file.type,data:r.result}); r.onerror = rej; r.readAsDataURL(file); }))).then(items => setF(prev => ({ ...prev, homeworkAttachments: [...(prev.homeworkAttachments || []), ...items] })));
+  const uid = React.useContext(AccountContext);
+  const addHomeworkFiles = files => Promise.all([...files].map(file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({name:file.name,type:file.type,data:r.result,path:filePath(uid, file.name)}); r.onerror = rej; r.readAsDataURL(file); }))).then(items => setF(prev => ({ ...prev, homeworkAttachments: [...(prev.homeworkAttachments || []), ...items] })));
   function submit(e) {
     e.preventDefault();
     const start = toMinutes(f.time);
@@ -965,7 +856,7 @@ function LessonEditModal({ lesson, students, lessons, onClose, onSave, onDelete 
         <label className="wide">Тема урока<input value={f.topic || ''} onChange={bind('topic')} /></label>
         <label className="wide">Домашнее задание<input value={f.homework || ''} onChange={bind('homework')} />{String(f.homework||'').trim() && <div className="homework-due-inline"><span>Срок сдачи ДЗ</span><input type="date" value={f.homeworkDue || ''} onChange={bind('homeworkDue')} /></div>}</label>
         <label className="wide">Картинки и файлы к ДЗ<input type="file" accept="image/*,.pdf,.doc,.docx,.txt" multiple onChange={e=>addHomeworkFiles(e.target.files||[])} /></label>
-        {f.homeworkAttachments?.length>0&&<div className="image-preview-grid wide">{f.homeworkAttachments.map((a,i)=>a.type?.startsWith('image/')?<button type="button" className="attachment-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}><img src={a.data || a.url} alt={a.name||'Вложение'}/></button>:<button type="button" className="file-preview file-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}>{a.name}</button>)}</div>}
+        {f.homeworkAttachments?.length>0&&<div className="image-preview-grid wide">{f.homeworkAttachments.map((a,i)=>a.type?.startsWith('image/')?<button type="button" className="attachment-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}><AttachmentThumbnail attachment={a} /></button>:<button type="button" className="file-preview file-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}>{a.name}</button>)}</div>}
         <label className="wide">Как прошёл урок<textarea value={f.comment || ''} onChange={bind('comment')} rows="3" /></label>
         <label className="wide">План на следующее занятие<textarea value={f.nextPlan || ''} onChange={bind('nextPlan')} rows="3" /></label>
       </div>
@@ -987,15 +878,15 @@ function HomeworkModal({ students, onClose, onSave, initial, title='Новое �
   const [attachmentDeleteTarget, setAttachmentDeleteTarget] = useState(null);
   useEffect(()=>{const st=students.find(s=>String(s.id)===String(f.studentId));if(st){const allowed=[st.subject,st.secondSubject].filter(Boolean);setF(p=>({...p,subject:allowed.includes(p.subject)?p.subject:(allowed[0]||SUBJECTS[0])}));}},[f.studentId,students]);
   const bind=k=>e=>setF(p=>({...p,[k]:e.target.value}));
-  const addFiles=files=>Promise.all([...files].map(file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({name:file.name,type:file.type,data:r.result});r.onerror=rej;r.readAsDataURL(file)}))).then(items=>setF(p=>({...p,attachments:[...(p.attachments||[]),...items]})));
+  const uid = React.useContext(AccountContext);
+  const addFiles=files=>Promise.all([...files].map(file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({name:file.name,type:file.type,data:r.result,path:filePath(uid, file.name)});r.onerror=rej;r.readAsDataURL(file)}))).then(items=>setF(p=>({...p,attachments:[...(p.attachments||[]),...items]})));
   const requestAttachmentDelete = attachment => { setAttachmentDeleteTarget(attachment); };
   const confirmAttachmentDelete = () => {
     const target = attachmentDeleteTarget;
     if (!target) return;
     setF(p => ({
       ...p,
-      attachments: (p.attachments || []).filter(a => a !== target && !(a.path && target.path && a.path === target.path)),
-      _deletedAttachmentPaths: target?.path ? [...(p._deletedAttachmentPaths || []), target.path] : (p._deletedAttachmentPaths || [])
+      attachments: (p.attachments || []).filter(a => a !== target && !(a.path && target.path && a.path === target.path))
     }));
     setAttachmentDeleteTarget(null);
     setAttachmentViewer(null);
@@ -1010,7 +901,7 @@ function HomeworkModal({ students, onClose, onSave, initial, title='Новое �
         <label>Срок сдачи<input type="date" value={f.due} onChange={bind('due')}/></label>
         <label>Статус<select value={f.status} onChange={bind('status')}><option value="pending">Ожидает</option><option value="not_done">Не выполнено</option><option value="done">Выполнено</option></select></label>
         <label className="wide">Картинки и файлы к заданию<input type="file" accept="image/*,.pdf,.doc,.docx,.txt" multiple onChange={e=>addFiles(e.target.files||[])}/></label>
-        {f.attachments?.length>0&&<div className="image-preview-grid wide">{f.attachments.map((a,i)=>a.type?.startsWith('image/')?<button type="button" className="attachment-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}><img src={a.data || a.url} alt={a.name||'Вложение'}/></button>:<button type="button" className="file-preview file-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}>{a.name}</button>)}</div>}
+        {f.attachments?.length>0&&<div className="image-preview-grid wide">{f.attachments.map((a,i)=>a.type?.startsWith('image/')?<button type="button" className="attachment-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}><AttachmentThumbnail attachment={a} /></button>:<button type="button" className="file-preview file-preview-button" key={i} onClick={()=>setAttachmentViewer(a)}>{a.name}</button>)}</div>}
         {!hasContent&&<div className="form-error wide">Добавьте текст или хотя бы одно вложение</div>}
       </div>
       <div className="modal-actions"><button type="button" className="ghost" onClick={onClose}>Отмена</button><button className="primary" type="submit">{isEdit ? 'Сохранить изменения' : 'Добавить ДЗ'}</button></div>
@@ -1026,24 +917,49 @@ function HomeworkModal({ students, onClose, onSave, initial, title='Новое �
   </Modal>;
 }
 
+function filePath(uid, name) {
+  return uid + '/' + crypto.randomUUID() + '-' + name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100);
+}
+
+function AttachmentThumbnail({ attachment }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (attachment.data || !attachment.path) return;
+    let active = true;
+    let objectUrl;
+    supabase.storage.from('homework-files').download(attachment.path).then(({ data, error }) => {
+      if (active && !error) {
+        objectUrl = URL.createObjectURL(data);
+        setUrl(objectUrl);
+      }
+    });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [attachment]);
+  return <img src={attachment.data || url || attachment.url || undefined} alt={attachment.name || 'Вложение'}/>;
+}
+
 function AttachmentViewer({ attachment, onClose, canDelete=false, onDelete }) {
   const isImage = String(attachment?.type || '').startsWith('image/');
-  const [resolvedUrl, setResolvedUrl] = useState(attachment?.data || attachment?.url || '');
+  const [resolvedUrl, setResolvedUrl] = useState(attachment?.data || '');
   const [loading, setLoading] = useState(false);
   useEffect(()=>{
     let cancelled=false;
+    let objectUrl;
     const load=async()=>{
       if (!resolvedUrl && attachment?.path) {
         setLoading(true);
-        const { data, error } = await supabase.storage.from('homework-files').createSignedUrl(attachment.path, 3600);
-        if (!cancelled && !error) setResolvedUrl(data?.signedUrl || '');
+        const { data, error } = await supabase.storage.from('homework-files').download(attachment.path);
+        if (!cancelled && !error) {
+          objectUrl = URL.createObjectURL(data);
+          setResolvedUrl(objectUrl);
+        }
         if (!cancelled) setLoading(false);
       }
     };
     load();
-    return ()=>{cancelled=true;};
+    return ()=>{cancelled=true; if (objectUrl) URL.revokeObjectURL(objectUrl);};
   },[attachment]);
-  const url = resolvedUrl;
+  const url = resolvedUrl || attachment?.url;
   return <div className="attachment-viewer-backdrop" onClick={onClose}>
     <div className="attachment-viewer" onClick={e=>e.stopPropagation()}>
       <div className="attachment-viewer-head"><b>{attachment?.name || 'Вложение'}</b><button type="button" className="icon-button" onClick={onClose}><X size={20}/></button></div>
@@ -1079,284 +995,6 @@ function addMonths(d, n) { const x = new Date(d); x.setMonth(x.getMonth() + n); 
 function startOfWeek(d) { const x = new Date(d); const day = x.getDay(); const diff = day === 0 ? -6 : 1 - day; x.setDate(x.getDate() + diff); x.setHours(0, 0, 0, 0); return x; }
 
 
-function normalizeLocalDataForCloud() {
-  const read = (key, fallback) => {
-    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-  };
-  const students = read('tm_students', seed.students);
-  const lessons = read('tm_lessons', seed.lessons);
-  const homework = read('tm_homework', seed.homework);
-  const payments = read('tm_payments', seed.payments);
-  const uuid = () => crypto.randomUUID();
-  const studentMap = new Map();
-  const studentsOut = students.map(s => { const id = uuid(); studentMap.set(String(s.id), id); return { ...s, id }; });
-  const lessonMap = new Map();
-  const recurrenceMap = new Map();
-  const lessonsOut = lessons.map(l => {
-    const id = uuid();
-    lessonMap.set(String(l.id), id);
-    let recurrenceId = null;
-    if (l.recurrenceId) {
-      const key = String(l.recurrenceId);
-      recurrenceId = recurrenceMap.get(key) || uuid();
-      recurrenceMap.set(key, recurrenceId);
-    }
-    return { ...l, id, recurrenceId, studentId: studentMap.get(String(l.studentId)) || l.studentId };
-  });
-  const homeworkOut = homework.map(h => ({ ...h, id: uuid(), studentId: studentMap.get(String(h.studentId)) || h.studentId, lessonId: h.lessonId ? (lessonMap.get(String(h.lessonId)) || h.lessonId) : null }));
-  const paymentsOut = payments.map(pay => ({ ...pay, id: uuid(), studentId: pay.studentId != null ? (studentMap.get(String(pay.studentId)) || pay.studentId) : null, lessonId: pay.lessonId ? (lessonMap.get(String(pay.lessonId)) || pay.lessonId) : null }));
-  return { students: studentsOut, lessons: lessonsOut, homework: homeworkOut, payments: paymentsOut, studentMap };
-}
-
-function toDbStudent(s, uid) { return { id: s.id, user_id: uid, name: s.name, student_phone: s.phone || null, parent_phone: s.parentPhone || null, telemost_link: s.telemostLink || null, yandex_board_link: s.yandexBoardLink || null, subject: s.subject, second_subject: s.secondSubject || null, grade: s.grade || '', price_1: Number(s.price || 0), price_2: Number(s.priceSecond || 0), duration_1: Number(s.duration || 60), duration_2: Number(s.durationSecond || 60), notes: s.notes || null }; }
-function toDbLesson(l, uid) { return { id: l.id, user_id: uid, student_id: l.studentId, series_id: l.recurrenceId || null, lesson_date: l.date, start_time: l.time, duration: Number(l.duration || 60), subject: l.subject, topic: l.topic || null, lesson_result: l.comment || null, next_plan: l.nextPlan || null, status: l.status === 'completed' ? 'Проведено' : l.status === 'cancelled' ? 'Отменено' : l.status === 'planned' ? 'Запланировано' : l.status === 'rescheduled' ? 'Перенесено' : l.status, repeat_enabled: false, repeat_until: null, repeat_day_of_week: null }; }
-function toDbHomework(h, uid) { return { id: h.id, user_id: uid, student_id: h.studentId, lesson_id: h.lessonId || null, subject: h.subject, text: String(h.text || ''), deadline: h.due || null, status: h.status === 'done' ? 'Выполнено' : h.status === 'not_done' ? 'Не выполнено' : h.status === 'archived' ? 'Выполнено' : 'Ожидает', archived: h.status === 'archived' }; }
-function toDbPayment(pay, uid) { return { id: pay.id, user_id: uid, student_id: pay.studentId || null, lesson_id: pay.lessonId || null, payment_date: pay.date, amount: Number(pay.amount || 0), category: pay.category || 'Урок', status: pay.status === 'paid' ? 'Оплачено' : 'Не оплачено', comment: pay.comment || null }; }
-function fromDbStudent(s) { return { id: s.id, name: s.name, phone: s.student_phone || '', parentPhone: s.parent_phone || '', telemostLink: s.telemost_link || '', yandexBoardLink: s.yandex_board_link || '', subject: s.subject, secondSubject: s.second_subject || '', grade: s.grade || '', price: Number(s.price_1 || 0), priceSecond: Number(s.price_2 || 0), duration: Number(s.duration_1 || 60), durationSecond: Number(s.duration_2 || 60), notes: s.notes || '' }; }
-function fromDbLesson(l) { return { id: l.id, studentId: l.student_id, recurrenceId: l.series_id || null, date: l.lesson_date, time: String(l.start_time).slice(0,5), duration: Number(l.duration || 60), subject: l.subject, topic: l.topic || '', comment: l.lesson_result || '', nextPlan: l.next_plan || '', status: l.status === 'Проведено' ? 'completed' : l.status === 'Отменено' ? 'cancelled' : l.status === 'Перенесено' ? 'rescheduled' : 'planned' }; }
-function fromDbHomework(h) { return { id: h.id, studentId: h.student_id, lessonId: h.lesson_id || null, subject: h.subject, text: h.text || '', due: h.deadline || '', status: h.archived ? 'archived' : h.status === 'Выполнено' ? 'done' : h.status === 'Не выполнено' ? 'not_done' : 'pending', attachments: [] }; }
-function fromDbPayment(p) { return { id: p.id, studentId: p.student_id, lessonId: p.lesson_id, amount: Number(p.amount || 0), date: p.payment_date, status: p.status === 'Оплачено' ? 'paid' : 'unpaid', category: p.category || 'Урок', comment: p.comment || '' }; }
-
-async function fetchCloudData(uid) {
-  const tables = ['students','lessons','homework','payments','settings','homework_files'];
-  const results = await Promise.all(tables.map(t => supabase.from(t).select('*').eq('user_id', uid)));
-  const err = results.find(r => r.error)?.error;
-  if (err) throw err;
-  let garden = results[4].data[0]?.garden_state;
-  if (!results[4].data.length) {
-    try {
-      const probe = await supabase.from('settings').select('garden_state').eq('user_id', uid).maybeSingle().abortSignal(AbortSignal.timeout(8000));
-      if (!probe.error) garden = probe.data?.garden_state ?? null;
-    } catch { /* An optional garden must not block access to the cabinet. */ }
-  }
-
-  const fileRows = results[5].data || [];
-  const homeworkRows = results[2].data.map(fromDbHomework);
-  const byHomework = new Map();
-  for (const f of fileRows) {
-    const key = String(f.homework_id);
-    const list = byHomework.get(key) || [];
-    list.push(f);
-    byHomework.set(key, list);
-  }
-
-  const addStorageAttachment = async (h, f) => {
-    const path = f.file_path;
-    if (!path) return false;
-    const signed = await supabase.storage.from('homework-files').createSignedUrl(path, 3600);
-    if (signed.error || !signed.data?.signedUrl) return false;
-    h.attachments = [...(h.attachments || []), {
-      id: f.id || null,
-      name: f.file_name || String(path).split('/').pop() || 'file',
-      type: f.mime_type || f.metadata?.mimetype || '',
-      url: signed.data.signedUrl,
-      path,
-      size: Number(f.file_size || f.metadata?.size || 0)
-    }];
-    return true;
-  };
-
-  for (const h of homeworkRows) {
-    const rows = byHomework.get(String(h.id)) || [];
-    for (const f of rows) await addStorageAttachment(h, f);
-  }
-
-  // Recovery for old data where homework_files metadata was removed but the
-  // actual Storage object still exists. Objects live in uid/homeworkId/*.
-  for (const h of homeworkRows) {
-    if (h.attachments?.length) continue;
-    const { data: objects, error: listError } = await supabase
-      .storage.from('homework-files')
-      .list(`${uid}/${h.id}`, { limit: 100 });
-    if (listError || !objects?.length) continue;
-    for (const obj of objects) {
-      if (!obj?.name || obj.name.endsWith('/')) continue;
-      const path = `${uid}/${h.id}/${obj.name}`;
-      await addStorageAttachment(h, {
-        file_path: path,
-        file_name: obj.name,
-        metadata: obj.metadata || {}
-      });
-    }
-  }
-
-  const lessonRows = results[1].data.map(fromDbLesson).map(l => {
-    const h = homeworkRows.find(x => String(x.lessonId || '') === String(l.id));
-    return h ? { ...l, homework: h.text, homeworkDue: h.due, homeworkAttachments: h.attachments || [] } : l;
-  });
-
-  return {
-    students: results[0].data.map(fromDbStudent),
-    lessons: lessonRows,
-    homework: homeworkRows,
-    payments: results[3].data.map(fromDbPayment),
-    taxRate: results[4].data[0]?.tax_percent ?? null,
-    garden
-  };
-}
-
-async function dataUrlToBlob(dataUrl) {
-  const [meta, data] = String(dataUrl).split(',');
-  const mime = (meta.match(/data:([^;]+)/) || [,'application/octet-stream'])[1];
-  const binary = atob(data || '');
-  const bytes = new Uint8Array(binary.length);
-  for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
-
-const pendingDeletedHomeworkFilePaths = new Set();
-
-async function pushAllCloud(uid, snapshot = null) {
-  const read = (key, fallback=[]) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-  let students = snapshot?.students ?? read('tm_students');
-  let lessons = snapshot?.lessons ?? read('tm_lessons');
-  let homework = snapshot?.homework ?? read('tm_homework');
-  let payments = snapshot?.payments ?? read('tm_payments');
-  if (snapshot?.students) localStorage.setItem('tm_students', JSON.stringify(students));
-  if (snapshot?.lessons) localStorage.setItem('tm_lessons', JSON.stringify(lessons));
-  if (snapshot?.homework) localStorage.setItem('tm_homework', JSON.stringify(homework));
-  if (snapshot?.payments) localStorage.setItem('tm_payments', JSON.stringify(payments));
-  const taxRaw = snapshot?.taxRate !== undefined && snapshot?.taxRate !== null
-    ? snapshot.taxRate
-    : localStorage.getItem('tm_tax_rate');
-  const taxPercent = taxRaw === null || String(taxRaw).trim() === '' ? 0 : Number(taxRaw) || 0;
-  const isUuid = v => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
-  if (students.some(s=>!isUuid(s.id))) throw new Error('Некорректный ID ученика. Обновите страницу и попробуйте снова.');
-  const studentIds=new Set(students.map(s=>String(s.id)));
-  // Remove only structurally broken dependent records. They must not block saving all other data.
-  lessons=lessons.filter(l=>isUuid(l.id)&&isUuid(l.studentId)&&studentIds.has(String(l.studentId)));
-  const lessonIds=new Set(lessons.map(l=>String(l.id)));
-  homework=homework.filter(h=>isUuid(h.id)&&isUuid(h.studentId)&&studentIds.has(String(h.studentId))).map(h=>h.lessonId&&lessonIds.has(String(h.lessonId))?h:{...h,lessonId:null});
-  payments=payments.filter(p=>isUuid(p.id)&&(!p.studentId||(isUuid(p.studentId)&&studentIds.has(String(p.studentId))))&&(!p.lessonId||(isUuid(p.lessonId)&&lessonIds.has(String(p.lessonId)))));
-  localStorage.setItem('tm_students',JSON.stringify(students)); localStorage.setItem('tm_lessons',JSON.stringify(lessons)); localStorage.setItem('tm_homework',JSON.stringify(homework)); localStorage.setItem('tm_payments',JSON.stringify(payments));
-  const currentBy={ students:new Set(students.map(x=>String(x.id))), lessons:new Set(lessons.map(x=>String(x.id))), homework:new Set(homework.map(x=>String(x.id))), payments:new Set(payments.map(x=>String(x.id))) };
-  const existing = {};
-  for (const t of ['students','lessons','homework','payments']) {
-    const {data,error}=await supabase.from(t).select('id').eq('user_id',uid);
-    if(error) throw error;
-    existing[t]=new Set((data||[]).map(x=>String(x.id)));
-  }
-  // Delete only rows that were actually removed locally, in dependency-safe order.
-  for (const id of existing.homework) if (!currentBy.homework.has(id)) { const {error}=await supabase.from('homework').delete().eq('user_id',uid).eq('id',id); if(error) throw error; }
-  for (const id of existing.payments) if (!currentBy.payments.has(id)) { const {error}=await supabase.from('payments').delete().eq('user_id',uid).eq('id',id); if(error) throw error; }
-  for (const id of existing.lessons) if (!currentBy.lessons.has(id)) { const {error}=await supabase.from('lessons').delete().eq('user_id',uid).eq('id',id); if(error) throw error; }
-  for (const id of existing.students) if (!currentBy.students.has(id)) { const {error}=await supabase.from('students').delete().eq('user_id',uid).eq('id',id); if(error) throw error; }
-
-  if (students.length) { const {error}=await supabase.from('students').upsert(students.map(s=>toDbStudent(s,uid)),{onConflict:'id'}); if(error) throw error; }
-  if (lessons.length) { const {error}=await supabase.from('lessons').upsert(lessons.map(l=>toDbLesson(l,uid)),{onConflict:'id'}); if(error) throw error; }
-  if (homework.length) { const {error}=await supabase.from('homework').upsert(homework.map(h=>toDbHomework(h,uid)),{onConflict:'id'}); if(error) throw error; }
-
-  // IMPORTANT: ordinary sync must never infer file deletion from a stale client snapshot.
-  // Existing homework_files rows are preserved. Only explicit UI deletion or deletion
-  // of the parent homework removes the corresponding Storage object.
-  const { data: existingFileRows, error: existingFileError } = await supabase
-    .from('homework_files')
-    .select('id,homework_id,file_name,file_path,mime_type,file_size')
-    .eq('user_id', uid);
-  if (existingFileError) throw existingFileError;
-
-  const existingByKey = new Map();
-  for (const row of (existingFileRows || [])) {
-    existingByKey.set(`${row.homework_id}::${row.file_path}`, row);
-  }
-
-  // A homework that no longer exists really was deleted through the UI, so its
-  // file metadata and Storage objects can safely be removed.
-  const currentHomeworkIds = new Set(homework.map(h => String(h.id)));
-  const deletedHomeworkFileRows = (existingFileRows || []).filter(
-    row => !currentHomeworkIds.has(String(row.homework_id))
-  );
-  for (const row of deletedHomeworkFileRows) {
-    const { error } = await supabase.from('homework_files').delete()
-      .eq('user_id', uid).eq('id', row.id);
-    if (error) throw error;
-    if (row.file_path) {
-      const { error: storageError } = await supabase.storage
-        .from('homework-files').remove([row.file_path]);
-      if (storageError) throw storageError;
-    }
-  }
-
-  for (const h of homework) {
-    for (const a of (h.attachments || [])) {
-      if (!a?.path && !a?.data) continue;
-
-      let path = a.path || null;
-      let fileName = a.name || 'file';
-      let mimeType = a.type || null;
-      let fileSize = Number(a.size || 0);
-
-      if (a?.data && String(a.data).startsWith('data:')) {
-        const safeName = String(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
-        path = `${uid}/${h.id}/${safeName}`;
-        const blob = await dataUrlToBlob(a.data);
-        const up = await supabase.storage.from('homework-files').upload(path, blob, {
-          upsert: true,
-          contentType: mimeType || blob.type || 'application/octet-stream'
-        });
-        if (up.error) throw up.error;
-        fileSize = blob.size;
-        mimeType = mimeType || blob.type || null;
-      }
-
-      if (!path) continue;
-      const key = `${h.id}::${path}`;
-      const existingRow = existingByKey.get(key);
-      const payload = {
-        user_id: uid,
-        homework_id: h.id,
-        file_name: fileName,
-        file_path: path,
-        mime_type: mimeType,
-        file_size: fileSize
-      };
-
-      if (existingRow?.id) {
-        const { error } = await supabase.from('homework_files').update(payload)
-          .eq('user_id', uid).eq('id', existingRow.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from('homework_files').insert(payload);
-        if (error) throw error;
-      }
-    }
-  }
-
-  // Delete only files explicitly removed from Homework > Edit.
-  if (pendingDeletedHomeworkFilePaths.size) {
-    const deletedPaths = [...pendingDeletedHomeworkFilePaths];
-    for (const path of deletedPaths) {
-      const { error } = await supabase.from('homework_files').delete()
-        .eq('user_id', uid).eq('file_path', path);
-      if (error) throw error;
-    }
-    const { error: removeError } = await supabase.storage
-      .from('homework-files').remove(deletedPaths);
-    if (removeError) throw removeError;
-    deletedPaths.forEach(path => pendingDeletedHomeworkFilePaths.delete(path));
-  }
-
-  if (payments.length) { const {error}=await supabase.from('payments').upsert(payments.map(p=>toDbPayment(p,uid)),{onConflict:'id'}); if(error) throw error; }
-  const hasExplicitTaxRate = !!snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'taxRate');
-  if (hasExplicitTaxRate) {
-    const {error:se}=await supabase.from('settings').upsert({user_id:uid,tax_percent:Math.max(0,Math.min(100,taxPercent))},{onConflict:'user_id'});
-    if(se) throw se;
-  }
-  if (snapshot?.garden) {
-    const { error } = await supabase.from('settings').upsert({ user_id: uid, garden_state: snapshot.garden }, { onConflict: 'user_id' });
-    if (error) throw error;
-  }
-}
-async function seedCloudFromLocal(uid) {
-  const normalized = normalizeLocalDataForCloud();
-  localStorage.setItem('tm_students', JSON.stringify(normalized.students));
-  localStorage.setItem('tm_lessons', JSON.stringify(normalized.lessons));
-  localStorage.setItem('tm_homework', JSON.stringify(normalized.homework));
-  localStorage.setItem('tm_payments', JSON.stringify(normalized.payments));
-  const taxRate = localStorage.getItem('tm_tax_rate');
-  await pushAllCloud(uid, { ...normalized, taxRate });
-}
-
 function AuthScreen({ onLogin }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -1365,7 +1003,7 @@ function AuthScreen({ onLogin }) {
   const submit = async (e) => {
     e.preventDefault(); setError(''); setLoading(true);
     const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-    if (err) setError('Неверный пароль.'); else onLogin();
+    if (err) setError(err.status === 400 ? 'Неверный пароль.' : 'Не удалось подключиться к облаку. Повторите вход.'); else onLogin();
     setLoading(false);
   };
   return <div className="auth-page"><div className="auth-card card"><div className="brand-icon"><GraduationCap size={26}/></div><h1>Tutor Manager</h1><p>Личный кабинет</p><form onSubmit={submit}><label>Пароль<input autoFocus type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Введите пароль" required /></label>{error&&<div className="form-error">{error}</div>}<button className="primary" type="submit" disabled={loading}>{loading?'Проверка…':'Войти'}</button></form></div></div>;
@@ -1375,9 +1013,8 @@ function CloudApp() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [ready, setReady] = useState(false);
-  const [cloudTaxRate, setCloudTaxRate] = useState(null);
-  const [cloudGarden, setCloudGarden] = useState(undefined);
+  const [sync, setSync] = useState(null);
+  const prepared = React.useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -1400,13 +1037,26 @@ function CloudApp() {
     const loadSession = async (next) => {
       if (!active) return;
       setSession(next);
-      if (!next) { setReady(false); finishLoading(); return; }
+      if (!next) {
+        prepared.current = null;
+        setSync(null);
+        setError('');
+        finishLoading();
+        return;
+      }
       startLoading();
+      if (prepared.current?.uid !== next.user.id) setSync(null);
       try {
-        await prepareUserData(next.user.id);
+        const uid = next.user.id;
+        if (prepared.current?.uid !== uid) {
+          prepared.current = { uid, promise: connectSync(uid, fetchCloudData, sendChange) };
+        }
+        const connection = await prepared.current.promise;
+        if (!active || prepared.current?.uid !== uid) return;
+        setSync(connection);
         if (active) setError('');
       } catch (e) {
-        if (active) setError('Не удалось загрузить облачные данные: ' + e.message);
+        if (active) setError('Не удалось загрузить данные. Проверьте подключение и повторите попытку.');
       } finally {
         finishLoading();
       }
@@ -1426,7 +1076,7 @@ function CloudApp() {
       // Initial loading is handled by getSession. Token refreshes must not
       // remount the app or reset the week the user is currently editing.
       if (event === 'INITIAL_SESSION') return;
-      if (event === 'TOKEN_REFRESHED' || (next && window.__tmCloudPreparedFor === next.user.id)) {
+      if (event === 'TOKEN_REFRESHED' || (next && prepared.current?.uid === next.user.id)) {
         setSession(next);
         return;
       }
@@ -1437,148 +1087,11 @@ function CloudApp() {
     return () => { active = false; clearTimeout(authTimer); clearTimeout(loadTimer); listener.subscription.unsubscribe(); };
   }, []);
 
-  async function prepareUserData(uid) {
-    // Important: getSession() and onAuthStateChange() can fire almost together.
-    // Use one shared preparation promise so the app never hydrates localStorage
-    // twice or creates two independent cloud-sync queues.
-    if (window.__tmCloudPrepareUid === uid && window.__tmCloudPreparePromise) {
-      await window.__tmCloudPreparePromise;
-      setReady(true);
-      return;
-    }
-
-    window.__tmCloudPrepareUid = uid;
-    window.__tmCloudPreparePromise = (async () => {
-      const data = await fetchCloudData(uid);
-      setCloudTaxRate(data.taxRate);
-      setCloudGarden(data.garden);
-      const empty = !data.students.length && !data.lessons.length && !data.homework.length && !data.payments.length;
-
-      if (empty) {
-        await seedCloudFromLocal(uid);
-      } else {
-        // Cloud is the source of truth once any cloud data exists.
-        localStorage.setItem('tm_students', JSON.stringify(data.students));
-        localStorage.setItem('tm_lessons', JSON.stringify(data.lessons));
-        localStorage.setItem('tm_homework', JSON.stringify(data.homework));
-        localStorage.setItem('tm_payments', JSON.stringify(data.payments));
-        if (data.taxRate !== null && data.taxRate !== undefined) {
-          localStorage.setItem('tm_tax_rate', String(data.taxRate));
-        }
-      }
-
-      window.__tmCloudUserId = uid;
-      window.__tmCloudPreparedFor = uid;
-
-      // Only one sync function may exist for the current user.
-      let queuedSnapshot = null;
-      let running = false;
-      let pending = false;
-      let generation = 0;
-
-      const flush = async () => {
-        if (!queuedSnapshot) return;
-        if (running) { pending = true; return; }
-
-        running = true;
-        pending = false;
-        const snapshot = queuedSnapshot;
-        const snapshotGeneration = generation;
-
-        try {
-          // Sync starts immediately. There is intentionally no debounce now.
-          await pushAllCloud(uid, snapshot);
-          if (snapshot.garden) window.dispatchEvent(new CustomEvent('tm-garden-sync', { detail: { uid, error: false } }));
-          if (queuedSnapshot === snapshot) queuedSnapshot = null;
-        } catch (e) {
-          console.error('Cloud sync:', e);
-          if (snapshot.garden) window.dispatchEvent(new CustomEvent('tm-garden-sync', { detail: { uid, error: true } }));
-        } finally {
-          running = false;
-          // A newer snapshot arrived while the previous request was running.
-          if (pending || generation !== snapshotGeneration) {
-            pending = false;
-            void flush();
-          }
-        }
-      };
-
-      window.__tmRequestCloudSync = (snapshot = null) => {
-        if (window.__tmCloudUserId !== uid) return;
-
-        // Some persistent values (for example the tax rate) live in child
-        // components and do not belong to the LocalApp snapshot. When such a
-        // value changes, build a fresh complete snapshot directly from the
-        // synchronously-updated localStorage cache instead of doing nothing.
-        if (!snapshot || typeof snapshot !== 'object') {
-          const read = (key, fallback=[]) => {
-            try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
-            catch { return fallback; }
-          };
-          snapshot = {
-            students: read('tm_students'),
-            lessons: read('tm_lessons'),
-            homework: read('tm_homework'),
-            payments: read('tm_payments'),
-          };
-        }
-
-        queuedSnapshot = {
-          students: Array.isArray(snapshot.students) ? snapshot.students : [],
-          lessons: Array.isArray(snapshot.lessons) ? snapshot.lessons : [],
-          homework: Array.isArray(snapshot.homework) ? snapshot.homework : [],
-          payments: Array.isArray(snapshot.payments) ? snapshot.payments : [],
-        };
-        // Tax is synced only by the dedicated tax-save path. General entity
-        // syncs must never carry an old local tax value and overwrite Supabase.
-        if (Object.prototype.hasOwnProperty.call(snapshot, 'taxRate')) {
-          queuedSnapshot.taxRate = snapshot.taxRate;
-        }
-        if (snapshot.garden) queuedSnapshot.garden = snapshot.garden;
-        generation += 1;
-        pending = true;
-        void flush();
-      };
-
-      // When a refresh/navigation hides the page, start the latest queued
-      // sync immediately instead of leaving it behind a debounce timer.
-      const handlePageHide = () => { void flush(); };
-      window.addEventListener('pagehide', handlePageHide);
-      window.addEventListener('beforeunload', handlePageHide);
-
-      window.__tmMarkHomeworkFileDeleted = (path) => {
-        if (window.__tmCloudUserId !== uid || !path) return;
-        pendingDeletedHomeworkFilePaths.add(String(path));
-        if (window.__tmRequestCloudSync) void window.__tmRequestCloudSync();
-      };
-
-      window.__tmSaveTaxRate = async (rate) => {
-        if (window.__tmCloudUserId !== uid) return;
-        const value = Math.max(0, Math.min(100, Number(rate) || 0));
-        const { error } = await supabase.from('settings').upsert(
-          { user_id: uid, tax_percent: value },
-          { onConflict: 'user_id' }
-        );
-        if (error) throw error;
-      };
-
-      window.__tmLogout = () => supabase.auth.signOut();
-    })();
-
-    try {
-      await window.__tmCloudPreparePromise;
-      setReady(true);
-    } catch (e) {
-      // Let the caller display the concrete cloud error.
-      throw e;
-    }
-  }
-
   if (loading) return <div className="auth-page"><div className="auth-card card"><h1>Tutor Manager</h1><p>Подключение к облаку…</p></div></div>;
   if (error) return <div className="auth-page"><div className="auth-card card"><h1>Tutor Manager</h1><div className="form-error">{error}</div><button type="button" className="primary" onClick={() => window.location.reload()}>Повторить подключение</button></div></div>;
   if (!session) return <AuthScreen onLogin={() => {}} />;
-  if (!ready) return <div className="auth-page"><div className="auth-card card"><h1>Tutor Manager</h1><p>Загрузка данных…</p></div></div>;
-  return <LocalApp key={session.user.id} userId={session.user.id} initialTaxRate={cloudTaxRate} initialGarden={cloudGarden} />;
+  if (!sync) return <div className="auth-page"><div className="auth-card card"><h1>Tutor Manager</h1><p>Загрузка данных…</p></div></div>;
+  return <AccountContext.Provider value={session.user.id}><LocalApp key={session.user.id} sync={sync} /></AccountContext.Provider>;
 }
 
 createRoot(document.getElementById('root')).render(<CloudApp />);

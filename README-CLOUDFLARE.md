@@ -36,16 +36,11 @@ npm.cmd run build:cloudflare
 ## GitHub Pages
 
 Обычная команда `npm.cmd run build` сохраняет путь `/tutor_app/`.
-После установки и проверки Worker можно задать для сборки GitHub Pages:
-
-```env
-VITE_SUPABASE_PROXY_URL=https://tutor-manager-app.notwhalerus.workers.dev/supabase
-```
-
-Пока эта переменная не задана, сборка GitHub Pages обращается к Supabase напрямую.
-Для применения через GitHub Actions нужно также передать переменную в `env`
-шага Build в `.github/workflows/deploy.yml`. В конфигурации Worker уже разрешён
-источник `https://notwhale24.github.io`.
+В GitHub Actions переменная `VITE_SUPABASE_PROXY_URL` уже указывает на адрес
+прокси Worker. В сборке Cloudflare используется относительный путь /supabase.
+При сетевом сбое оба сайта могут повторить запрос напрямую в тот же проект
+Supabase. При смене адреса Worker обновите .github/workflows/deploy.yml
+и список разрешённых источников в wrangler.jsonc.
 
 ## Проверка после публикации
 

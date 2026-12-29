@@ -181,3 +181,26 @@ button:disabled{opacity:.5;cursor:not-allowed}.section-head .primary{white-space
 .finance-week-controls{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .finance-week-controls button:disabled{opacity:.5;cursor:default}
 @media(max-width:760px){.finance-week-picker{flex-direction:column;align-items:stretch}.finance-week-controls{justify-content:center}.finance-week-title{text-align:center}}
+
+.sync-notice {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  box-shadow: 0 3px 18px #3e35151a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  background: #fff7da;
+  color: #69501e;
+  border: 1px solid #efdeb1;
+  border-radius: 14px;
+  font-size: 14px;
+}
