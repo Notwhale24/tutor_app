@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  CloudCheck, CloudOff, CloudUpload, CloudAlert, LoaderCircle, RefreshCw,
   BookOpen, CalendarDays, CheckCircle2, CircleDollarSign, Clock3,
   GraduationCap, LayoutDashboard, Menu, Plus, Search,
   Users, X, Trash2, ChevronLeft, ChevronRight, ClipboardList, Download, Upload, ArrowRightLeft
@@ -39,6 +40,26 @@ const nav = [
   ['homework', 'Домашние задания', ClipboardList],
 ];
 
+const syncStates = {
+  saved: { icon: CloudCheck, label: 'Всё в облаке' },
+  saving: { icon: LoaderCircle, label: 'Сохраняю…' },
+  pending: { icon: CloudUpload, label: 'Ждёт отправки' },
+  files: { icon: CloudUpload, label: 'Вложения ждут отправки' },
+  offline: { icon: CloudOff, label: 'Нет связи' },
+  storage: { icon: CloudAlert, label: 'Ошибка сохранения' },
+};
+
+function SyncIndicator({ status, retry }) {
+  const { icon: Icon, label } = syncStates[status];
+  const canRetry = status !== 'saved' && status !== 'saving';
+  return <div className="sync-indicator" data-state={status}>
+    <span role="status" aria-atomic="true"><Icon size={15} aria-hidden="true"/>{label}</span>
+    {canRetry && <button type="button" aria-label="Повторить синхронизацию" title="Повторить синхронизацию" onClick={retry}>
+      <RefreshCw size={13} aria-hidden="true"/>
+    </button>}
+  </div>;
+}
+
 function LocalApp({ sync }) {
   const [students, setStudents] = useState(sync.initial.students);
   const [lessons, setLessons] = useState(sync.initial.lessons);
@@ -46,7 +67,7 @@ function LocalApp({ sync }) {
   const [storedPayments, setStoredPayments] = useState(sync.initial.payments);
   const [taxRate, setTaxRate] = useState(sync.initial.taxRate);
   const [garden, setGarden] = useState(sync.initial.garden);
-  const [syncStatus, setSyncStatus] = useState('');
+  const [syncStatus, setSyncStatus] = useState('saving');
   const [flowerVisit, setFlowerVisit] = useState(false);
   const [journeyOverlay, setJourneyOverlay] = useState(false);
   const onStationAction = useCallback(action => setGarden(previous => updateStation(previous, action)), []);
@@ -326,21 +347,16 @@ function LocalApp({ sync }) {
           <button className="icon-button mobile-menu" aria-label="Открыть меню" onClick={() => setSidebarOpen(true)}><Menu size={22} /></button>
           <div>
             <h1>{page === 'dashboard' ? 'Хорошего дня! ☀️' : nav.find(x => x[0] === page)?.[1] || 'Главная'}</h1>
-            <span className="date">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+            <div className="topbar-meta">
+              <span className="date">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+              <SyncIndicator status={syncStatus} retry={sync.retry}/>
+            </div>
           </div>
           {page === 'dashboard' && <button className="primary top-add-lesson" aria-label="Добавить занятие" onClick={() => setLessonModal(true)}><Plus size={18}/><span>Добавить занятие</span></button>}
         </header>
 
         <div className="content">
-          {syncStatus && <div role="status" className="sync-notice">
-            <span>{{
-              saving: 'Сохраняю изменения…',
-              offline: 'Нет связи с облаком. Данные в этом браузере доступны. Повторю синхронизацию автоматически.',
-              files: 'Вложения ждут отправки. Повторю загрузку автоматически.',
-              storage: 'Не удалось сохранить локальную копию. Дождитесь синхронизации перед обновлением страницы.',
-            }[syncStatus]}</span>
-            {syncStatus !== 'saving' && <button className="ghost" onClick={sync.retry}>Повторить</button>}
-          </div>}
+          {syncStatus === 'storage' && <div className="sync-notice" role="alert">Не удалось сохранить локальную копию. Дождитесь синхронизации перед обновлением страницы.</div>}
           {page === 'dashboard' && <Dashboard
             students={students}
             lessons={lessons}

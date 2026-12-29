@@ -209,8 +209,10 @@ export async function connectSync(uid, fetchData, sendChange) {
   function report() {
     if (stopped) return;
     if ((!journal && pending.length) || pending.some(change => change.storageError)) status('storage');
-    else if (failed.size || offline) status(!offline && failed.size === 1 && failed.has('files') ? 'files' : 'offline');
-    else status(pending.length ? 'saving' : '');
+    else if (!pending.length) status(offline || navigator.onLine === false ? 'offline' : 'saved');
+    else if (offline || navigator.onLine === false) status('pending');
+    else if (failed.size) status(failed.size === 1 && failed.has('files') ? 'files' : 'pending');
+    else status('saving');
   }
 
   function persist(changes) {
@@ -228,6 +230,7 @@ export async function connectSync(uid, fetchData, sendChange) {
     clearTimeout(retryTimer);
     running = true;
     failed = new Set();
+    if (pending.length) report();
     try {
       // A broken upload must not block a payment, a lesson or the garden.
       for (const change of [...pending]) {
@@ -300,6 +303,7 @@ export async function connectSync(uid, fetchData, sendChange) {
       update = listener;
       status = notify;
       report();
+      window.addEventListener('offline', report);
       window.addEventListener('online', retry);
       window.addEventListener('focus', retry);
       document.addEventListener('visibilitychange', visible);
@@ -307,6 +311,7 @@ export async function connectSync(uid, fetchData, sendChange) {
       return () => {
         stopped = true;
         clearTimeout(retryTimer);
+        window.removeEventListener('offline', report);
         window.removeEventListener('online', retry);
         window.removeEventListener('focus', retry);
         document.removeEventListener('visibilitychange', visible);
